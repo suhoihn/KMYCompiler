@@ -771,6 +771,20 @@ void IRBuilder::visit(UnaryExpr& e) {
             }
         }
 
+        if (e.operand->kind == ExprKind::ThisExpr) {
+            // visit "this" to get IRValue that points to the whole instance.
+            e.operand->accept(*this);
+
+            IRValue dst = makeValue(e.type);
+            emit({
+                .op = IROp::GET_ADDR,
+                .dst = dst,
+                .args = { getLastValue() },
+            });
+            setLastValue(dst);
+            return;
+        }
+
         throw KMYCompileError("Address-of requires an addressable expression");
     }
 
@@ -1019,11 +1033,17 @@ void IRBuilder::visit(Assignment& e) {
         auto get = std::static_pointer_cast<Get>(e.left);
         if (get->resolvedMethod) throw KMYCompileError("Cannot assign to a method.");
 
-        if (get->obj->type->kind != TypeKind::INSTANCE) {
+        Type* realType = get->obj->type;
+        if (realType->kind == TypeKind::SHARED) {
+            const auto* temp = static_cast<SharedType*>(realType);
+            realType = temp->innerType;
+        }
+
+        if (realType->kind != TypeKind::INSTANCE) {
             throw KMYCompileError("Native field assignment currently requires a class/record instance.");
         }
 
-        auto* instanceType = static_cast<InstanceType*>(get->obj->type);
+        auto* instanceType = static_cast<InstanceType*>(realType);
         auto fieldIt = instanceType->fieldMap.find(get->name);
         if (!e.isInitialisation && fieldIt != instanceType->fieldMap.end() &&
             !fieldIt->second->isMutable) {
@@ -1235,7 +1255,13 @@ void IRBuilder::visit(Call& e) {
 }
 
 void IRBuilder::visit(Get& e) {
-    if (e.obj->type->kind != TypeKind::INSTANCE) {
+    Type* realType = e.obj->type;
+    if (realType->kind == TypeKind::SHARED) {
+        const auto* temp = static_cast<SharedType*>(realType);
+        realType = temp->innerType;
+    }
+    
+    if (realType->kind != TypeKind::INSTANCE) {
         throw KMYCompileError("Native field access currently requires a class/record instance.");
     }
 

@@ -505,15 +505,21 @@ void Resolver::visit(Get& e) {
     
     e.obj->accept(*this);
     std::cout << "Get object type kind: " << (int)(e.obj->type->kind) << "\n";
-    
-    if (e.obj->type->kind != TypeKind::STRUCTUAL && e.obj->type->kind != TypeKind::INSTANCE && e.obj->type != &Types::ANY_TYPE) {
+   
+    Type* realType = e.obj->type;
+    if (realType->kind == TypeKind::SHARED) {
+        const auto* temp = static_cast<SharedType*>(realType);
+        realType = temp->innerType;
+    }
+
+    if (realType->kind != TypeKind::STRUCTUAL && realType->kind != TypeKind::INSTANCE && realType != &Types::ANY_TYPE) {
         throw KMYCompileError(
             "Only record, or class instances can be accessed with dot operator. (Use \"::\" for enum or static members)"
         );
     }
 
-    if (e.obj->type->kind == TypeKind::STRUCTUAL) {
-        StructualType* recordType = static_cast<StructualType*>(e.obj->type);
+    if (realType->kind == TypeKind::STRUCTUAL) {
+        StructualType* recordType = static_cast<StructualType*>(realType);
         auto it = recordType->fieldTypes.find(e.name);
         if (it != recordType->fieldTypes.end()) {
             e.type = it->second;
@@ -523,8 +529,8 @@ void Resolver::visit(Get& e) {
 
         throw KMYCompileError("Field not found: " + e.name);
 
-    } else if (e.obj->type->kind == TypeKind::INSTANCE) {
-        InstanceType* aggType = static_cast<InstanceType*>(e.obj->type);
+    } else if (realType->kind == TypeKind::INSTANCE) {
+        InstanceType* aggType = static_cast<InstanceType*>(realType);
 
         {
             auto it = aggType->fieldMap.find(e.name);

@@ -261,6 +261,8 @@ struct ThisExpr : ExprHelper<ThisExpr, ExprKind::ThisExpr> {
     ResolvedVar resolution; // WARNING: Will contain garbage when uninitialised!!!
     VarSymbol* symbol = nullptr;
     // ExprPtr clone() const override;
+
+    bool isLValue() const override { return true; }
 };
 
 struct NewExpr : ExprHelper<NewExpr, ExprKind::NewExpr> {
