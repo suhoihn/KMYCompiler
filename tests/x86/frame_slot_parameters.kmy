@@ -1,0 +1,15 @@
+fun writeValue(address: int*, value: int) {
+    *address = value;
+}
+
+// The last parameter arrives on the stack on both native targets because
+// the hidden environment counts as an argument.
+fun checkParameters(a: int, b: int, c: int, d: int, e: int, var value: int) {
+    let address = &value;
+    value += a + b + c + d + e;
+    print(*address);
+    writeValue(address, 99);
+    print(value);
+}
+
+checkParameters(1, 2, 3, 4, 5, 20);

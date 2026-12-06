@@ -311,6 +311,12 @@ $tests += @(
         'release id=1 count=0',
         'free id=1',
         'summary alloc=2 retain=3 release=5 free=2 live=0') },
+    @{ Name='shared_param_fresh_replacement'; Trace=@(
+        'alloc id=1 count=1', 'alloc id=2 count=1',
+        'release id=1 count=0', 'free id=1', 'release id=2 count=0', 'free id=2',
+        'alloc id=3 count=1', 'alloc id=4 count=1',
+        'release id=3 count=0', 'free id=3', 'release id=4 count=0', 'free id=4',
+        'summary alloc=4 retain=0 release=4 free=4 live=0') },
     @{ Name='assign_returned_shared'; Trace=@(
         'alloc id=1 count=1',
         'alloc id=2 count=1',

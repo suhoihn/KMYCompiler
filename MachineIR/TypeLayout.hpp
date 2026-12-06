@@ -47,7 +47,7 @@ struct TypeLayout {
 
 
             case TypeKind::ENUM:
-                return 4; // Int32 for now. TODO: Make it configurable
+                return 8; // Native enum ordinals occupy one machine word.
 
 
 

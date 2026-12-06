@@ -48,6 +48,8 @@ enum class MIROp {
     // Memory
     LOAD,
     STORE,
+    LOAD_LOCAL, // Loads frame slot imm into dst
+    STORE_LOCAL, // Stores arg0 into frame slot imm
     LOAD_GLOBAL,
     STORE_GLOBAL,
     GLOBAL_ADDR,
@@ -129,6 +131,8 @@ inline const char* toString(MIROp op) {
 
         case MIROp::LOAD: return "LOAD";
         case MIROp::STORE: return "STORE";
+        case MIROp::LOAD_LOCAL: return "LOAD_LOCAL";
+        case MIROp::STORE_LOCAL: return "STORE_LOCAL";
         case MIROp::LOAD_GLOBAL: return "LOAD_GLOBAL";
         case MIROp::STORE_GLOBAL: return "STORE_GLOBAL";
         case MIROp::GLOBAL_ADDR: return "GLOBAL_ADDR";

@@ -107,7 +107,8 @@ private:
     IRFunction<IRInstr>* currFunc = nullptr;
     std::vector<IRFunction<IRInstr>*> functions;
 
-    // Helper
+    // Helpers
+    int getLocalStackSlot(VarSymbol* sym) const;
     void bindLocalDefinition(
         VarSymbol* sym,
         const HIROperand& value

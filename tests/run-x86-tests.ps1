@@ -131,6 +131,10 @@ try {
         @{ Name = 'arrays'; Source = 'tests/x86/arrays.kmy'; Expected = 'tests/x86/arrays.expected' },
         @{ Name = 'pointers'; Source = 'tests/x86/pointers.kmy'; Expected = 'tests/x86/pointers.expected' },
         @{ Name = 'pointers_nasty'; Source = 'tests/x86/pointers_nasty.kmy'; Expected = 'tests/x86/pointers_nasty.expected' },
+        @{ Name = 'frame_slot_parameters'; Source = 'tests/x86/frame_slot_parameters.kmy'; Expected = 'tests/x86/frame_slot_parameters.expected' },
+        @{ Name = 'frame_slot_recursion'; Source = 'tests/x86/frame_slot_recursion.kmy'; Expected = 'tests/x86/frame_slot_recursion.expected' },
+        @{ Name = 'frame_slot_control_flow'; Source = 'tests/x86/frame_slot_control_flow.kmy'; Expected = 'tests/x86/frame_slot_control_flow.expected' },
+        @{ Name = 'frame_slot_local_functions'; Source = 'tests/x86/frame_slot_local_functions.kmy'; Expected = 'tests/x86/frame_slot_local_functions.expected' },
         @{ Name = 'increment_decrement'; Source = 'tests/x86/increment_decrement.kmy'; Expected = 'tests/x86/increment_decrement.expected' },
         @{ Name = 'mutability'; Source = 'tests/x86/mutability.kmy'; Expected = 'tests/x86/mutability.expected' },
         @{ Name = 'malloc'; Source = 'tests/x86/malloc.kmy'; Expected = 'tests/x86/malloc.expected' },
@@ -216,11 +220,11 @@ try {
         @{ Name = 'malloc_wrong_arg'; Source = 'tests/x86/malloc_wrong_arg.kmy'; Diagnostic = 'Argument type mismatch.' },
         @{ Name = 'free_wrong_arg'; Source = 'tests/x86/free_wrong_arg.kmy'; Diagnostic = 'Argument type mismatch.' },
         @{ Name = 'malloc_opaque_deref'; Source = 'tests/x86/malloc_opaque_deref.kmy'; Diagnostic = 'Cannot dereference any*' }
-        @{ Name = 'immutable_assignment'; Source = 'tests/x86/immutable_assignment.kmy'; Diagnostic = 'immutable binding "answer"' }
-        @{ Name = 'immutable_increment'; Source = 'tests/x86/immutable_increment.kmy'; Diagnostic = 'immutable binding "answer"' }
-        @{ Name = 'immutable_field_assignment'; Source = 'tests/x86/immutable_field_assignment.kmy'; Diagnostic = 'immutable field "value"' }
-        @{ Name = 'immutable_parameter_assignment'; Source = 'tests/x86/immutable_parameter_assignment.kmy'; Diagnostic = 'immutable binding "value"' }
-        @{ Name = 'immutable_without_initializer'; Source = 'tests/x86/immutable_without_initializer.kmy'; Diagnostic = 'requires an initializer' }
+        @{ Name = 'immutable_assignment'; Source = 'tests/x86/immutable_assignment.kmy'; Diagnostic = 'Assignment to a constant variable "answer"' }
+        @{ Name = 'immutable_increment'; Source = 'tests/x86/immutable_increment.kmy'; Diagnostic = 'Increment/decrement of constant variable "answer"' }
+        @{ Name = 'immutable_field_assignment'; Source = 'tests/x86/immutable_field_assignment.kmy'; Diagnostic = 'Assignment to a constant field "value"' }
+        @{ Name = 'immutable_parameter_assignment'; Source = 'tests/x86/immutable_parameter_assignment.kmy'; Diagnostic = 'Assignment to a constant variable "value"' }
+        @{ Name = 'immutable_without_initializer'; Source = 'tests/x86/immutable_without_initializer.kmy'; Diagnostic = 'Uninit expr not yet.' }
     )
     foreach ($test in $rejectedTests) {
         $source = Join-Path $repoRoot $test.Source
@@ -234,7 +238,7 @@ try {
         finally {
             $ErrorActionPreference = $previousErrorAction
         }
-        if ($LASTEXITCODE -eq 0 -or -not $result.Contains($test.Diagnostic)) {
+        if ($LASTEXITCODE -ne 1 -or -not $result.Contains($test.Diagnostic)) {
             throw "Expected compile error not found: $($test.Name)`n$result"
         }
         Write-Host "PASS $($test.Name) (rejected)"

@@ -60,6 +60,15 @@ static std::string loc(const IRValue& v) {
     return "[rbp-" + std::to_string(mirValToStackPos(v.id)) + "]";
 }
 
+static std::string localLoc(const MIRFunction& function, int slot) {
+    if (slot < 0 || slot >= function.localSlotCount) {
+        throw KMYCompileError("Native local slot is outside its function frame");
+    }
+
+    // Local slots follow the final MIR value slots in the frame.
+    return "[rbp-" + std::to_string(mirValToStackPos(function.lastValueId + slot)) + "]";
+}
+
 static std::string escapeAsmString(const std::string& value);
 
 void X86Builder::emitIndent() {
@@ -276,13 +285,11 @@ void X86Builder::lowerMIRInstr(const MIRInstr& instr) {
 
 
         case MIROp::LEA: {
-            if (instr.args.empty()) {
-                throw KMYCompileError("LEA requires an address operand");
-            }
-
-            if (instr.args.size() == 1 && !instr.imm.has_value()) {
-                // Compute the address of a local stack slot without loading
-                // the value stored in that slot.
+            if (instr.args.empty() && instr.imm.has_value()) {
+                // Compute the address of the local's dedicated frame slot.
+                emit("lea rax, " + localLoc(*currFunc, instr.imm.value()));
+            } else if (instr.args.size() == 1 && !instr.imm.has_value()) {
+                // Take the address of the MIR value's stack slot.
                 emit("lea rax, " + loc(instr.args[0]));
             } else if (instr.args.size() == 1) {
                 // Load the base object pointer before applying a field byte
@@ -304,6 +311,18 @@ void X86Builder::lowerMIRInstr(const MIRInstr& instr) {
 
             // Spill the computed address into the destination MIR slot.
             emit("mov " + loc(instr.dst.value()) + ", rax");
+            break;
+        }
+
+        case MIROp::LOAD_LOCAL: {
+            emit("mov rax, " + localLoc(*currFunc, instr.imm.value()));
+            emit("mov " + loc(instr.dst.value()) + ", rax");
+            break;
+        }
+
+        case MIROp::STORE_LOCAL: {
+            emit("mov rax, " + loc(instr.args[0]));
+            emit("mov " + localLoc(*currFunc, instr.imm.value()) + ", rax");
             break;
         }
 
@@ -649,7 +668,8 @@ void X86Builder::lowerMIRBlock(MIRBlock* mirBlock, MIRFunction* mirFunc) {
     indent++;
     if (mirFunc->entry == mirBlock) {
         
-        int stackSize = mirFunc->lastValueId * 8; // Align in 8 bits.
+        // Reserve space for both MIR values and source locals before alignment.
+        int stackSize = (mirFunc->lastValueId + mirFunc->localSlotCount) * 8;
         stackSize = (stackSize + 15) & ~15;
 
         // By this point, rsp (stack pointer) stores the return addr to the caller.

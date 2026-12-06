@@ -202,6 +202,12 @@ std::vector<MIRInstr> MIRBuilder::lowerHIRInstr(const IRInstr& instr) {
         // =====================
         // Memory
         // =====================
+        case IROp::LOAD_LOCAL:
+            return { make(MIROp::LOAD_LOCAL) };
+
+        case IROp::STORE_LOCAL:
+            return { make(MIROp::STORE_LOCAL) };
+
         case IROp::LOAD_GLOBAL:
             return { make(MIROp::LOAD_GLOBAL) };
 
@@ -595,6 +601,7 @@ MIRFunction* MIRBuilder::lowerHIRFunc(HIRFunction* hirFunc) {
     auto* mirFunc = new MIRFunction;
     mirFunc->isEntryFunc = hirFunc->isEntryFunc;
     mirFunc->functionId = hirFunc->functionId;
+    mirFunc->localSlotCount = hirFunc->localSlotCount;
 
     // 1. Create all blocks (for map)
     std::unordered_map<HIRBlock*, MIRBlock*> blockMap;

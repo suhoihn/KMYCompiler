@@ -224,6 +224,18 @@ inline std::ostream& operator<<(
             break;
         }
 
+        case IROp::LOAD_LOCAL: {
+            os << instr.dst.value();
+            printDefSym(os, instr);
+            os << " = load_local " << instr.imm.value();
+            break;
+        }
+
+        case IROp::STORE_LOCAL: {
+            os << "store_local " << instr.imm.value() << ", " << instr.args[0];
+            break;
+        }
+
         case IROp::LOAD_GLOBAL: {
             os << instr.dst.value();
             printDefSym(os, instr);

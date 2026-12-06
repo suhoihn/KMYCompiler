@@ -72,7 +72,7 @@ runtime traces rather than fixing the exact static instruction count.
 
 ## Function-boundary coverage
 
-These 20 additional cases compare the entire runtime trace, including object IDs,
+These 21 cases compare the entire runtime trace, including object IDs,
 intermediate counts, release order, actual frees, and a final `live=0` summary.
 They do not merely check successful compilation or process exit.
 
@@ -97,6 +97,7 @@ They do not merely check successful compilation or process exit.
 | recursive_shared_return | Recursive forwarding balances each frame |
 | shared_stack_arguments | Seven mixed arguments exercise register and stack passing |
 | shared_param_reassignment | Mutable parameter replaces its owner safely |
+| shared_param_fresh_replacement | Both return paths release the replacement stored in a parameter's frame slot |
 | assign_returned_shared | Returned object replaces a local's previous object |
 
 Run one case (the default rebuilds the current compiler):
@@ -146,7 +147,7 @@ cases by themselves; the following module cases extend that coverage.
 | module_reject_enum | Reject enum assignment with ownership checking enabled with a normal diagnostic |
 | module_reject_enum_unchecked | Reject enum assignment with ownership checking disabled with a normal diagnostic |
 
-The full suite contains 59 runtime cases and four compile-rejection cases.
+The full suite contains 60 runtime cases and four compile-rejection cases.
 Rejection requires exit code 1 and a matching diagnostic: aborts, assertions, and
 other compiler crashes are failures, even if no executable is produced.
 

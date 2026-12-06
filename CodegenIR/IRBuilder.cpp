@@ -224,6 +224,10 @@ void IRBuilder::visit(RecordLiteral& e) {
     throw KMYCompileError("rec Not yet");
 }
 
+int IRBuilder::getLocalStackSlot(VarSymbol* sym) const {
+    return currCtx->fnCtx->localMap.at(sym);
+}
+
 void IRBuilder::visit(Variable& e) {
     if (e.symbol->isModuleGlobal) {
         IRValue value = makeValue(e.type);
@@ -231,6 +235,7 @@ void IRBuilder::visit(Variable& e) {
         setLastValue(value);
         return;
     }
+
     auto upvalueIt = currCtx->upvalues.find(e.symbol);
     if (upvalueIt != currCtx->upvalues.end()) {
         IRValue cell = upvalueIt->second;
@@ -247,26 +252,32 @@ void IRBuilder::visit(Variable& e) {
         return;
     }
 
-    // Get from local
+    // Get from local (using currCtx locals map.)
+    // TODO: THAT currCtx->map IS TO BE REMOVED. REMNANT OF MY OLD stuff.
     IRLocalInfo* localInfo = getValueFromLocal(currCtx, e.symbol);
-
+    
+    //if (!localInfo) throw KMYCompileError("[SERIOUS] nullptr localinfo. ");
+    IRValue varValue = makeValue(e.type);
+    
     if (localInfo && localInfo->isCell) {
-
-        IRValue loaded = makeValue(e.type);
-
         emit({
             .op = IROp::LOAD_CELL,
-            .dst = loaded,
+            .dst = varValue,
             .args = {localInfo->value}
         });
 
-        setLastValue(loaded);
-
     } else {
-        setLastValue(VarRef{e.symbol});
+        // Local variable reads are from a dedicated slot.
+        // let x = 3, (x will be given a local stack slot, say 0)
+        // Reads of x are LOAD_LOCAL 0
+        // Just like VM's local slots (in fact, we REUSE that some idx assigned.)    
+        emit({
+            .op = IROp::LOAD_LOCAL,
+            .dst = varValue,
+            .imm = getLocalStackSlot(e.symbol)
+        });
     }
-
-    // assert(false && "Variable not found in locals or upvalues");
+    setLastValue(varValue);
 }
 
 static IROp binaryOpToIROp(BinaryOp op) {
@@ -573,10 +584,12 @@ void IRBuilder::visit(UnaryExpr& e) {
                        upvalue != currCtx->upvalues.end()) {
                 emit({ .op = IROp::STORE_CELL, .args = { upvalue->second, updated } });
             } else {
-                // Ordinary locals are represented by SSA definitions, not by
-                // currCtx->locals storage. Do not use that map to decide how
-                // to write: rebinding is the local write operation.
-                bindLocalDefinition(variable->symbol, updated);
+                // Store the updated new value to the local slot of the old value
+                emit({
+                    .op = IROp::STORE_LOCAL,
+                    .args = { updated }, 
+                    .imm = getLocalStackSlot(variable->symbol)
+                }); 
             }
 
             setLastValue(returnsOldValue ? oldValue : HIROperand{updated});
@@ -694,10 +707,7 @@ void IRBuilder::visit(UnaryExpr& e) {
                 return;
             }
 
-            // Ordinary locals are intentionally represented as VarRef until
-            // SSA renaming. Keep the symbol explicit here instead of asking
-            // the transient local-value map for a definition that may not
-            // exist yet.
+            // Ordinary locals use their dedicated local stack slot.
             auto localIt = currCtx->locals.find(var->symbol);
             if (localIt != currCtx->locals.end() && localIt->second.isCell) {
                 // A local promoted to a cell is already represented by its
@@ -706,11 +716,12 @@ void IRBuilder::visit(UnaryExpr& e) {
                 return;
             }
 
+            // Non-captured (not in a cell) stack local.
             IRValue dst = makeValue(e.type);
             emit({
                 .op = IROp::GET_ADDR,
                 .dst = dst,
-                .args = { VarRef{var->symbol} }
+                .imm = getLocalStackSlot(var->symbol) 
             });
             setLastValue(dst);
             return;
@@ -807,13 +818,11 @@ void IRBuilder::visit(UnaryExpr& e) {
 
     IRValue dst = makeValue(e.type);
 
-    IRInstr instr{
+    emit({
         .op = unaryOpToIROp(e.op),
         .dst = dst,
         .args = { v }
-    };
-    emit(instr);
-
+    });
     setLastValue(dst);
 }
 
@@ -879,12 +888,11 @@ void IRBuilder::visit(Assignment& e) {
             HIROperand rhs = getLastValue();
             
             IRValue dst = makeValue(e.type);
-            IRInstr instr{
+            emit({
                 .op = binaryOpToIROp(compoundToBinaryOp(e.op)),
                 .dst = dst,
                 .args = { lhs, rhs }
-            };
-            emit(instr);
+            });
 
             setLastValue(dst);
         } else {
@@ -902,10 +910,10 @@ void IRBuilder::visit(Assignment& e) {
                 } else {
                     // localLHS = RHS form
                     // Store the pointer to the object to release
-                    emit(IRInstr{
-                        .op = IROp::MOVE,
+                    emit({
+                        .op = IROp::LOAD_LOCAL,
                         .dst = toRelease,
-                        .args = { VarRef{sym} },
+                        .imm = getLocalStackSlot(sym)
                     });
                 }
             }
@@ -983,27 +991,20 @@ void IRBuilder::visit(Assignment& e) {
                 });
                 return;
             }
-            // Normal SSA local. (????????)
-            bindLocalDefinition(
-                sym,
-                getLastValue()
-            );
-
-            return;
-        } else if (currCtx->upvalues.count(sym) == 0) {
+           
+            // Normal local var write (fall through)
+        }
+        
+        // TODO: WTF is this jumble? why are the branches messed up so bad?
+        if (currCtx->upvalues.count(sym) == 0) {
             // non cell mutation.
-            /*
-            HIROperand v = getLastValue();
-            //currCtx->locals[sym].value = v;
-            currCtx->currBlock->defs.push_back({sym, v});
-            return;
-            */
-
-            // Normal SSA-backed local mutation.
-            HIROperand v = getLastValue();
-
-            bindLocalDefinition(sym, v);
-
+            // Modifying uncaptured local var on stack.
+            // Use its local slot to do it.
+            emit({
+                .op = IROp::STORE_LOCAL,
+                .args = { getLastValue() },
+                .imm = getLocalStackSlot(sym)
+            });
             return;
         }
         
@@ -1535,7 +1536,6 @@ void IRBuilder::visit(FunctionExpr& e) {
         
         //currCtx->locals[e.params[i].symbol] = IRLocalInfo{ .value = v, .isCell = false };
 
-
         // Check whether the parameter is captured.
         // (Same logic as Let stmt visit)
         auto it = currCtx->fnCtx->envMap.find(e.params[i].symbol);
@@ -1550,25 +1550,38 @@ void IRBuilder::visit(FunctionExpr& e) {
         main
         -------
         B0:
-            v0 = 1
-            v1 = 2
-            v2 = CALL v0, v1 
+            v0 = <function>
+            v1 = 1
+            v2 = 2
+            v3 = CALL v0, v1, v2 
 
         add
         -------
         B0:
             v0 = PARAM 0
+            STORE_LOCAL v0, 0
+
             v1 = PARAM 1
-            v2 = ADD v0, v1
-            PRINT v2
+            STORE_LOCAL v1, 1
+            
+            v2 = LOAD_LOCAL 0 ; First argument at persistant storage
+            v3 = LOAD_LOCAL 1 ; Second argument at persistant storage
+            v4 = ADD v2, v3
+            PRINT v4
         */
-        IRInstr instr {
+        emit({
             .op = IROp::PARAM,
             .dst = v,
             .imm = i,
             .defSym = e.params[i].symbol
-        };
-        emit(instr);
+        });
+
+        // Store it to function frame's local slots
+        emit({
+            .op = IROp::STORE_LOCAL,
+            .args = {v},
+            .imm = getLocalStackSlot(e.params[i].symbol)
+        });
     }
 
     // Allocate my env (for children) if children capture my locals or upvalues
@@ -1724,9 +1737,21 @@ void IRBuilder::visit(FunctionExpr& e) {
                 .imm = it->second
             });
             uncapturedLocal = false;
+
+            // Register cells in the child? functions to my own cell collection
+            // So that currCtx can determine properly whether a symbol is a cell or not.
+            currCtx->locals[funcDeclSym] = IRLocalInfo{ .value = cell, .isCell = true };
         }
 
-        if (uncapturedLocal) currCtx->currBlock->defs.push_back({funcDeclSym, fnValue});
+        if (uncapturedLocal) {
+            currCtx->currBlock->defs.push_back({funcDeclSym, fnValue});
+            
+            emit({
+                .op = IROp::STORE_LOCAL,
+                .args = { fnValue },
+                .imm = getLocalStackSlot(funcDeclSym)
+            });
+        }
     }
 
     std::cout << "env\n";
@@ -1746,8 +1771,17 @@ void IRBuilder::visit(FunctionExpr& e) {
     if (!hasTerminator(currCtx->currBlock)) {
         // Clean up before installing the return, and only shut down globals at main's exit.
         for (const auto& param : e.params) {
-            if (param.symbol->type->kind == TypeKind::SHARED) emitRelease(VarRef{param.symbol});
+            if (param.symbol->type->kind == TypeKind::SHARED) {
+                IRValue value = makeValue(param.symbol->type);
+                emit({
+                    .op = IROp::LOAD_LOCAL,
+                    .dst = value,
+                    .imm = getLocalStackSlot(param.symbol)
+                });
+                emitRelease(value);
+            }
         }
+        
         if (e.isEntry) releaseSharedGlobals();
 
         if (e.isConstructor && !e.params.empty()) {
@@ -1761,6 +1795,7 @@ void IRBuilder::visit(FunctionExpr& e) {
 
 
     currFunc->lastValueId = currCtx->nextId;
+    currFunc->localSlotCount = currCtx->fnCtx->nextSlot;
     std::cout << "This function " << currFunc->functionId << " lastVId: " << currFunc->lastValueId << "\n";
     functions.push_back(currFunc);
 
@@ -2089,7 +2124,14 @@ void IRBuilder::releaseSharedLocals(const std::vector<VarSymbol*>& stk) {
     // Releases all shared local variables in a block's scope
     // in reverse order.
     for (auto it = stk.rbegin(); it != stk.rend(); ++it) {
-        emitRelease(VarRef{*it});
+        IRValue toRelease = makeValue((*it)->type);
+        emit({
+            .op = IROp::LOAD_LOCAL,
+            .dst = toRelease,
+            .imm = getLocalStackSlot(*it)
+        });
+        
+        emitRelease(toRelease);
     }
 }
 
@@ -2304,10 +2346,12 @@ void IRBuilder::visit(Let& s) {
 
         if (copiesSharedVar) emitRetain(value);
 
-        bindLocalDefinition(s.symbol, value);
-    } else {
-        //currCtx->currBlock->defs.push_back({s.symbol, cell});
-    }
+        emit({
+            .op = IROp::STORE_LOCAL,
+            .args = { value },
+            .imm = getLocalStackSlot(s.symbol)
+        });
+    } 
 }
 
 void IRBuilder::visit(Return& s) {
@@ -2332,7 +2376,15 @@ void IRBuilder::visit(Return& s) {
 
         // Release the function's parameters too if any
         for (const auto& param : currCtx->functionExpr.params) {
-            if (param.symbol->type->kind == TypeKind::SHARED) emitRelease(VarRef{param.symbol});
+            if (param.symbol->type->kind == TypeKind::SHARED) {
+                IRValue value = makeValue(param.symbol->type);
+                emit({
+                    .op = IROp::LOAD_LOCAL,
+                    .dst = value,
+                    .imm = getLocalStackSlot(param.symbol)
+                });
+                emitRelease(value);
+            }
         }
         if (currCtx->functionExpr.isEntry) releaseSharedGlobals();
     }

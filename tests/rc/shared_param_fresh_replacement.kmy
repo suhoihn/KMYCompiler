@@ -1,0 +1,12 @@
+class Box {
+    var value: int = 42;
+    init() {}
+};
+
+fun replace(var owner: shared Box, leaveEarly: bool) {
+    owner = new shared Box();
+    if (leaveEarly) { return; }
+}
+
+replace(new shared Box(), true);
+replace(new shared Box(), false);

@@ -15,6 +15,7 @@ struct IRFunction {
     BasicBlock<Instr>* entry = nullptr;
 
     int lastValueId = INVALID_SLOT;
+    int localSlotCount = 0;
     bool isEntryFunc = false;
 };
 

@@ -6,3 +6,14 @@ print(*pointer);
 *pointer = 42;
 print(value);
 
+fun checkLocalAddress() {
+    var x = 1;
+    let p = &x;
+    x = 2;
+    print(*p);
+    *p = 3;
+    print(x);
+}
+
+checkLocalAddress();
+

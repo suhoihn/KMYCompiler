@@ -1,7 +1,7 @@
 KMY preview
 -----------
 let total: int = 1 + 2 * (9 - 5) / 2;
-let cell: int* = malloc(8);
+let cell: int* = malloc(-2);
 *cell = total;
 let alias: int* = &*cell;
 *alias = *alias + 3;
@@ -22,7 +22,8 @@ AST
   let cell: int*
     initializer: call
       callee: name malloc
-      argument: integer 8
+      argument: unary minus (-)
+        operand: integer 2
 
   assignment (=)
     target: dereference (*)

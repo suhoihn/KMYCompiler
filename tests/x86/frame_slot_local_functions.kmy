@@ -1,0 +1,9 @@
+fun enclosing(): int {
+    fun target(): int { return 7; }
+    fun child(): int { return target(); }
+
+    // Both the enclosing function and the child must read the same callable.
+    return target() + child();
+}
+
+print(enclosing());
