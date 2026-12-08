@@ -104,7 +104,8 @@ const char* unarySymbol(UnaryOp op) {
         case UnaryOp::Minus: return "-";
         case UnaryOp::LogicalNot: return "!";
         case UnaryOp::BitNot: return "~";
-        case UnaryOp::AddressOf: return "&";
+        case UnaryOp::AddressOf: return "&raw";
+        case UnaryOp::Borrow: return "&";
         case UnaryOp::Dereference: return "*";
         case UnaryOp::ForceUnwrap: return "!!";
     }

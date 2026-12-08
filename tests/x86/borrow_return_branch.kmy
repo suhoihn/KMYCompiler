@@ -1,0 +1,10 @@
+fun bad(input: &int, chooseLocal: bool): &int {
+    let value = 3;
+    var reference = input;
+    if (chooseLocal) {
+        reference = &value;
+    } else {
+        reference = input;
+    }
+    return reference;
+}

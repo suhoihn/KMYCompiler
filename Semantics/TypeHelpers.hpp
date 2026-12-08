@@ -109,6 +109,11 @@ inline Type* typeSigToType(Module& module, Scope* currScope, const TypeNodePtr& 
             return TypeInterner::getPointerType(typeSigToType(module, currScope, pointer.pointee));
         }
 
+        case TypeNodeKind::REFERENCE: {
+            const auto& reference = static_cast<const ReferenceTypeNode&>(*type);
+            return TypeInterner::getReferenceType(typeSigToType(module, currScope, reference.referent));
+        }
+
         case TypeNodeKind::SHARED: {
             const auto& shared = static_cast<SharedTypeNode&>(*type);
             // This only interns the semantic wrapper. RC operations are emitted

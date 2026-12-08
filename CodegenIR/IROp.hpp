@@ -61,6 +61,7 @@ enum class IROp {
     GET_ENV, // Gets a value from environment in a given index (e.g., v1 = GET_ENV v0 1)
     CALL,
 
+    BORROW, // Produce a reference in dst to the storage described by place
     GET_ADDR, // Gets the address of a local/field/index storage location
     GET_GLOBAL_ADDR, // Gets the address of program-global slot imm
     LOAD_INDIRECT, // Load one machine word through a pointer value
@@ -90,6 +91,7 @@ enum class IROp {
 
 inline const char* toString(IROp op) {
     switch (op) {
+        case IROp::GARBAGE:             return "GARBAGE";
         case IROp::CONST_INT:           return "CONST_INT";
         case IROp::CONST_STRING:        return "CONST_STRING";
         case IROp::CONST_NULL:          return "CONST_NULL";
@@ -141,6 +143,7 @@ inline const char* toString(IROp op) {
         case IROp::GET_ENV:             return "GET_ENV";
         case IROp::CALL:                return "CALL";
 
+        case IROp::BORROW:              return "BORROW";
         case IROp::GET_ADDR:            return "GET_ADDR";
         case IROp::GET_GLOBAL_ADDR:     return "GET_GLOBAL_ADDR";
         case IROp::LOAD_INDIRECT:       return "LOAD_INDIRECT";

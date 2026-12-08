@@ -92,16 +92,16 @@ assignmentOp    → "=" | "+=" | "-=" | "*=" | "/="
 */
 ```
 
-`assignment` is right-associative (`a = b = 1` means `a = (b = 1)`). The other binary operators are left-associative. The prefix `&` and `*` mean address-of and dereference; the same characters are binary bitwise-AND and multiplication in infix position. `!!` is postfix; `??` is binary. Function calls, indexing, fields, and `!!` bind tighter than prefix operators. `new Foo(...)` requires an unqualified class/record name; `new int[count + 1]` accepts an expression for the array length. A bare integer length retains a fixed-length array type. A record literal beginning with `{` at the start of a statement is parsed as a block; parenthesize it if you need it there as an expression.
+`assignment` is right-associative (`a = b = 1` means `a = (b = 1)`). The other binary operators are left-associative. The prefix `&` and `*` mean borrow and dereference; the same characters are binary bitwise-AND and multiplication in infix position. `!!` is postfix; `??` is binary. Function calls, indexing, fields, and `!!` bind tighter than prefix operators. `new Foo(...)` requires an unqualified class/record name; `new int[count + 1]` accepts an expression for the array length. A bare integer length retains a fixed-length array type. A record literal beginning with `{` at the start of a statement is parsed as a block; parenthesize it if you need it there as an expression.
 
-`&raw x` takes the same raw address as legacy `&x`. Write `&raw` together and
-separate it from its operand. `raw` can still be used as an identifier.
+Use `&raw x` to take a raw address. Write `&raw` together and separate it from
+its operand. A bare `&raw` borrows the variable named `raw`.
 
 ```text
 /*
 Format---------- Types
 
-type            → "shared"? typeAtom typeSuffix* "?"?
+type            → "&" type | "shared"? typeAtom typeSuffix* "?"?
 typeAtom        → builtInType | scopedType | functionType | recordType
 builtInType     → "int" | "double" | "bool" | "string" | "void" | "any"
                 | "i64" | "u64" | "f64" | "byte"
@@ -114,6 +114,8 @@ typeField       → IDENTIFIER ":" type
 typeSuffix      → "*" | "[" INTEGER? "]"
 
 Examples:
+    &int        reference to int
+    &int*       reference to an int pointer
     int*        pointer to int
     int**       pointer to pointer to int
     int[]       unsized array type

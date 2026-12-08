@@ -1,0 +1,4 @@
+fun bad(): &int {
+    let value = 3;
+    return &value;
+}

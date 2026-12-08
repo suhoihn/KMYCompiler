@@ -43,7 +43,7 @@ enum class UnaryOp {
 
     // Bitwise
     BitNot, // ~
-    AddressOf, // &x
+    AddressOf, // &raw x
     Dereference, // *x
     ForceUnwrap, // !!
 
@@ -52,7 +52,8 @@ enum class UnaryOp {
     PreIncrement,   // ++x
     PreDecrement,   // --x
     PostIncrement,  // x++
-    PostDecrement   // x--
+    PostDecrement,  // x--
+    Borrow          // &x
 };
 
 enum class AssignmentOp {
@@ -130,9 +131,7 @@ inline UnaryOp toUnaryOp(TokenType t) {
         case TokenType::Minus: return UnaryOp::Minus;
         case TokenType::Bang:  return UnaryOp::LogicalNot;
         case TokenType::BitNot:return UnaryOp::BitNot;
-        // '&' and '*' share tokens with their binary operators; parse
-        // context determines whether they reach this unary conversion.
-        case TokenType::BitAnd: return UnaryOp::AddressOf;
+        // parse_prefix handles '&' directly so it can detect the raw marker.
         case TokenType::Star:   return UnaryOp::Dereference;
         case TokenType::ForceUnwrap:return UnaryOp::ForceUnwrap;
         // This helper is called only by parse_prefix(). parse_expression()

@@ -62,7 +62,9 @@ leak-free.
 - Pointer types, raw address-of (`&raw x`), dereference (`*`), pointer parameters, and
   pointer return values are supported. C-style scaled pointer arithmetic is
   not: `pointer + 1` and `pointer += 1` do not mean “next element.” Use array
-  indexing instead. The legacy spelling `&x` still produces the same raw pointer.
+  indexing instead. On x86, `&x` can borrow an uncaptured stack local. The HIR
+  checker rejects returning a borrow of a local through a direct return,
+  local alias, or branch. Checks for other escapes and writes are still pending.
 - `++` and `--` are not language operators; use `x += 1` and `x -= 1`.
 - Default parameter values are parsed and represented semantically, but native
   calls do not yet insert omitted arguments. Pass every argument explicitly.

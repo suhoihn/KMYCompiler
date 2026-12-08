@@ -1,11 +1,11 @@
 // Basic pointer operations on the native x86 backend.
 var raw: int = 7;
-let legacyPointer: int* = &raw; // Transitional spelling with a variable named raw.
 let pointer: int* = &raw raw;
+let alias: int* = pointer;
 
-print(*legacyPointer);
+print(*alias);
 *(&raw *pointer) = 42;
-print(*legacyPointer);
+print(*alias);
 print(6 & raw);
 
 fun checkLocalAddress() {

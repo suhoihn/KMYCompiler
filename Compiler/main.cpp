@@ -17,6 +17,7 @@
 #include "../Semantics/DeclTypeResolver.hpp" // Pass 2
 #include "../Semantics/Resolver.hpp" // Pass 3
 #include "../Semantics/ReferenceChecker.hpp" // Pass 4
+#include "../Semantics/BorrowChecker.hpp"
 #include "../Semantics/ClosureAnalyser.hpp" // Pass 6
 #include "../Semantics/MethodLower.hpp" // Pass 5
 // #include "../Semantics/typechecker.hpp" // Planned pass 5
@@ -595,6 +596,11 @@ int main(int argc, char *argv[]) {
                 printDebugHeading("HIR (before SSA)");
                 for (const auto& func : funcs) std::cout << *func << "\n";
             }
+
+            runPass("BorrowChecker", debugOutput, [&] {
+                BorrowChecker checker(funcs);
+                checker.inspect();
+            });
 
             // 4-b. Phi computation and SSA renaming
             runPass("SSABuilder", debugOutput, [&] {

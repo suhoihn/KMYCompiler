@@ -1,0 +1,5 @@
+fun bad(): &int {
+    let value = 3;
+    let reference = &value;
+    return reference;
+}

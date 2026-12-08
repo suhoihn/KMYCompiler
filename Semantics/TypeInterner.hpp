@@ -85,6 +85,7 @@ struct RecordKeyHash {
 namespace TypeInterner {
 //private:
     inline std::unordered_map<Type*, PointerType*> pointerCache;
+    inline std::unordered_map<Type*, ReferenceType*> referenceCache;
     inline std::unordered_map<Type*, SharedType*> sharedCache;
     inline std::unordered_map<ArrayKey, ArrayType*, ArrayKeyHash> arrayCache;
     inline std::unordered_map<FunctionKey, FunctionType*, FunctionHash> fnCache;
@@ -96,4 +97,5 @@ namespace TypeInterner {
     extern SharedType* getSharedType(Type* innerType);
     extern FunctionType* getFunctionType(std::vector<Type*> paramTypes, Type* returnType);
     extern StructualType* getStructualType(std::unordered_map<std::string, Type*> raw);
+    extern ReferenceType* getReferenceType(Type* referent);
 };

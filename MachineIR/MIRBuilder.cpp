@@ -27,8 +27,7 @@ static std::vector<IRValue> convertHIRargs(const std::vector<HIROperand>& HIRarg
 
 std::vector<MIRInstr> MIRBuilder::lowerHIRInstr(const IRInstr& instr) {
 
-    // SERIOUS TODO: This assumes 1:1 mapping, which is obviously false.
-    // This is a temporary solution. We will need to handle cases where one IRInstr maps to multiple MIRInstrs.
+    // This assumes 1:1 mapping, so use in tedious situations.
     auto make = [&](MIROp op) {
         MIRInstr out;
 
@@ -243,6 +242,7 @@ std::vector<MIRInstr> MIRBuilder::lowerHIRInstr(const IRInstr& instr) {
             };
 
 
+        case IROp::BORROW:
         case IROp::GET_ADDR:
             return { make(MIROp::LEA) };
 

@@ -6,6 +6,7 @@
 #include "../Core/errorhandler.hpp"
 #include "IRFunction.hpp"
 #include <iostream>
+#include "../Semantics/Place.hpp"
 #include "../Semantics/TypeInterner.hpp"
 #include "../MachineIR/TypeLayout.hpp"
 
@@ -797,6 +798,24 @@ void IRBuilder::visit(UnaryExpr& e) {
         }
 
         throw KMYCompileError("Address-of requires an addressable expression");
+    } else if (e.op == UnaryOp::Borrow) {
+        auto place = resolvePlace(e.operand);
+        const auto* fnCtx = currCtx->fnCtx;
+        if (!place || !place->sym || !place->projections.empty() ||
+            place->sym->isModuleGlobal || fnCtx->localMap.count(place->sym) == 0 ||
+            fnCtx->envMap.count(place->sym) != 0) {
+            throw KMYCompileError("I am so sorry. Borrow currently requires an uncaptured stack local.");
+        }
+
+        IRValue dst = makeValue(e.type);
+        emit({
+            .op = IROp::BORROW,
+            .dst = dst,
+            .imm = getLocalStackSlot(place->sym),
+            .place = std::move(place)
+        });
+        setLastValue(dst);
+        return;
     }
 
     e.operand->accept(*this);

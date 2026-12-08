@@ -92,23 +92,23 @@ struct BasicBlock {
 
 template<typename Instr>
 inline std::ostream& operator<<(std::ostream& os, const JumpTerm<Instr>& t) {
-    os << "jump B" << t.target->id;
+    os << "JUMP B" << t.target->id;
     return os;
 }
 
 template<typename Instr>
 inline std::ostream& operator<<(std::ostream& os, const BranchTerm<Instr>& t) {
-    os << "branch " << t.cond
+    os << "BRANCH " << t.cond
        << ", B" << t.trueTarget->id
        << ", B" << t.falseTarget->id;
     return os;
 }
 
 inline std::ostream& operator<<(std::ostream& os, const ReturnTerm& t) {
-    os << "return ";
+    os << "RETURN";
 
     if (t.value.has_value()) {
-        os << t.value.value();
+        os << " " << t.value.value();
     }
 
     return os;

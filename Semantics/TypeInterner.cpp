@@ -5,6 +5,15 @@
 #include "../Core/type.hpp"
 #include "../Core/AstBaseForward.hpp"
 
+ReferenceType* TypeInterner::getReferenceType(Type* referent) {
+    auto it = referenceCache.find(referent);
+    if (it != referenceCache.end()) return it->second;
+
+    auto* reference = new ReferenceType(referent);
+    referenceCache[referent] = reference;
+    return reference;
+}
+
 PointerType* TypeInterner::getPointerType(Type* pointee) {
     auto it = pointerCache.find(pointee);
     if (it != pointerCache.end()) return it->second;

@@ -4,6 +4,7 @@
 #include <optional>
 #include <vector>
 #include <variant>
+#include "../Semantics/Place.hpp"
 #include "IROp.hpp"
 #include "IRValue.hpp"
 #include "BasicBlock.hpp"
@@ -33,6 +34,9 @@ struct IRInstr {
 
     VarSymbol* defSym = nullptr; // The symbol it defines (if any)
     VarSymbol* phiVar = nullptr; // Used for SSA renaming
+
+    // For borrow operations
+    std::optional<Place> place;
 };
 
 inline void printDefSym(std::ostream& os, const IRInstr& instr) {
@@ -41,263 +45,69 @@ inline void printDefSym(std::ostream& os, const IRInstr& instr) {
     }
 }
 
-inline std::ostream& operator<<(
-    std::ostream& os,
-    const IRInstr& instr
-) {
+inline std::ostream& operator<<(std::ostream& os, const IRInstr& instr) {
+    if (instr.dst) {
+        os << instr.dst.value();
+        printDefSym(os, instr);
+        os << " = ";
+    }
+    os << toString(instr.op);
+
     switch (instr.op) {
+        case IROp::CONST_INT:
+        case IROp::PARAM:
+        case IROp::UPVALUE:
+        case IROp::LOAD_LOCAL:
+        case IROp::LOAD_GLOBAL:
+            return os << " " << instr.imm.value();
 
-        case IROp::CONST_INT: {
-            os << instr.dst.value();
-            printDefSym(os, instr);
+        case IROp::CONST_STRING:
+            return os << " #" << instr.imm.value();
 
-            os << " = const "
-               << instr.imm.value();
-
-            break;
-        }
-
-        case IROp::CONST_STRING: {
-            os << instr.dst.value();
-            printDefSym(os, instr);
-
-            os << " = const_string #"
-               << instr.imm.value();
-
-            break;
-        }
-
-        case IROp::PHI: {
-            os << instr.dst.value();
-            printDefSym(os, instr);
-
-            os << " = phi ";
-
+        case IROp::PHI:
             for (size_t i = 0; i < instr.phis.size(); ++i) {
-                os << instr.phis[i].value
-                   << "(B"
-                   << instr.phis[i].pred->id
-                   << ")";
-
-                if (i + 1 < instr.phis.size()) {
-                    os << ", ";
-                }
+                const auto& incoming = instr.phis[i];
+                os << (i == 0 ? " " : ", ") << incoming.value
+                   << "(B" << incoming.pred->id << ")";
             }
+            return os;
 
+        case IROp::BIND:
+            if (!instr.dst) printDefSym(os, instr);
             break;
-        }
 
-        case IROp::BIND: {
-            os << "bind";
-
-            if (instr.defSym != nullptr) {
-                os << " [def " << instr.defSym->name << "]";
-            }
-
-            if (!instr.args.empty()) {
-                os << " " << instr.args[0];
-            }
-
+        case IROp::FUNC_LABEL:
+            os << " (func id: " << instr.imm.value() << ")";
             break;
-        }
 
-        case IROp::PRINT: {
-            os << "print ";
+        case IROp::ALLOC_ENV:
+            return os << " of size " << instr.imm.value();
 
-            if (!instr.args.empty()) {
-                os << instr.args[0];
-            }
+        case IROp::ALLOC_SHARED:
+            return os << " " << instr.imm.value() << " bytes";
 
+        case IROp::SET_ENV:
+            return os << " " << instr.args[0] << ", " << instr.imm.value()
+                      << ", " << instr.args[1];
+
+        case IROp::GET_ENV:
+            return os << " " << instr.args[0] << ", " << instr.imm.value();
+
+        case IROp::BORROW:
+            if (instr.place && instr.place->sym)
+                os << " " << instr.place->sym->name;
+            return os;
+
+        case IROp::STORE_LOCAL:
+        case IROp::STORE_GLOBAL:
+            return os << " " << instr.imm.value() << ", " << instr.args[0];
+
+        default:
             break;
-        }
-
-        case IROp::FUNC_LABEL: {
-            os << instr.dst.value();
-            printDefSym(os, instr);
-
-            os << " = func_label (func id: "
-               << instr.imm.value()
-               << ")";
-
-            if (!instr.args.empty()) {
-                os << " ";
-
-                for (size_t i = 0; i < instr.args.size(); ++i) {
-                    os << instr.args[i];
-
-                    if (i + 1 < instr.args.size()) {
-                        os << ", ";
-                    }
-                }
-            }
-
-            break;
-        }
-
-        case IROp::PARAM: {
-            os << instr.dst.value();
-            printDefSym(os, instr);
-
-            os << " = param "
-               << instr.imm.value();
-
-            break;
-        }
-
-        case IROp::UPVALUE: {
-            os << instr.dst.value();
-            printDefSym(os, instr);
-
-            os << " = upvalue "
-               << instr.imm.value();
-
-            break;
-        }
-
-        case IROp::ALLOC_ENV: {
-            os << instr.dst.value();
-            printDefSym(os, instr);
-
-            os << " = alloc_env of size "
-               << instr.imm.value();
-
-            break;
-        }
-
-        case IROp::SET_ENV: {
-            os << toString(instr.op)
-               << " "
-               << instr.args[0]
-               << ", "
-               << instr.imm.value()
-               << ", "
-               << instr.args[1];
-
-            break;
-        }
-
-        case IROp::GET_ENV: {
-            os << instr.dst.value();
-            printDefSym(os, instr);
-
-            os << " = "
-               << toString(instr.op)
-               << " "
-               << instr.args[0]
-               << ", "
-               << instr.imm.value();
-
-            break;
-        }
-
-        case IROp::ALLOC_CELL_INIT: {
-            os << instr.dst.value();
-            printDefSym(os, instr);
-
-            os << " = "
-               << toString(instr.op)
-               << " "
-               << instr.args[0];
-
-            break;
-        }
-
-        case IROp::STORE_CELL: {
-            os << toString(instr.op)
-               << " "
-               << instr.args[0]
-               << ", "
-               << instr.args[1];
-
-            break;
-        }
-
-        case IROp::LOAD_CELL: {
-            os << instr.dst.value();
-            printDefSym(os, instr);
-
-            os << " = "
-               << toString(instr.op)
-               << " "
-               << instr.args[0];
-
-            break;
-        }
-
-        case IROp::LOAD_LOCAL: {
-            os << instr.dst.value();
-            printDefSym(os, instr);
-            os << " = load_local " << instr.imm.value();
-            break;
-        }
-
-        case IROp::STORE_LOCAL: {
-            os << "store_local " << instr.imm.value() << ", " << instr.args[0];
-            break;
-        }
-
-        case IROp::LOAD_GLOBAL: {
-            os << instr.dst.value();
-            printDefSym(os, instr);
-            os << " = load_global " << instr.imm.value();
-            break;
-        }
-
-        case IROp::STORE_GLOBAL: {
-            os << "store_global " << instr.imm.value() << ", " << instr.args[0];
-            break;
-        }
-
-        case IROp::ALLOC_SHARED: {
-            os << instr.dst.value();
-            printDefSym(os, instr);
-            os << " = alloc_shared " << instr.imm.value() << " bytes";
-            break;
-        }
-
-        case IROp::RETAIN:
-        case IROp::RELEASE: {
-            os << toString(instr.op) << " " << instr.args[0];
-            break;
-        }
-
-        case IROp::RETURN: {
-            os << "return";
-
-            if (!instr.args.empty()) {
-                os << " "
-                   << instr.args[0];
-            }
-
-            break;
-        }
-
-        default: {
-            if (instr.dst.has_value()) {
-                os << instr.dst.value();
-                printDefSym(os, instr);
-
-                os << " = "
-                   << toString(instr.op);
-            } else {
-                os << toString(instr.op);
-            }
-
-            if (!instr.args.empty()) {
-                os << " ";
-
-                for (size_t i = 0; i < instr.args.size(); ++i) {
-                    os << instr.args[i];
-
-                    if (i + 1 < instr.args.size()) {
-                        os << ", ";
-                    }
-                }
-            }
-
-            break;
-        }
     }
 
+    for (size_t i = 0; i < instr.args.size(); ++i) {
+        os << (i == 0 ? " " : ", ") << instr.args[i];
+    }
     return os;
 }

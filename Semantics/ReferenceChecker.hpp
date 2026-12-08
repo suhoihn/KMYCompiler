@@ -54,7 +54,6 @@ private:
     Module& module;
     OwnershipFunctionContext currCtx;
 
-    std::optional<Place> resolvePlace(const ExprPtr& expr);
     OwnershipKind getOwnershipKind(const ExprPtr& expr) const;
     // Call after visiting the expression to check its reads before transfer.
     void consumeValue(const ExprPtr& expr);

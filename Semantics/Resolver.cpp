@@ -303,15 +303,29 @@ void Resolver::visit(UnaryExpr& e) {
             throw KMYCompileError("Address-of requires an lvalue operand.");
         e.type = TypeInterner::getPointerType(e.operand->type);
         return;
+    } else if (e.op == UnaryOp::Borrow) {
+        if (!e.operand->isLValue())
+            throw KMYCompileError("Borrow requires an lvalue operand.");
+        e.type = TypeInterner::getReferenceType(e.operand->type);
+        return;
     } else if (e.op == UnaryOp::Dereference) {
-        if (!e.operand->type || e.operand->type->kind != TypeKind::POINTER)
-            throw KMYCompileError("Dereference applied to non-pointer!!!");
-        auto* ptrType = static_cast<PointerType*>(e.operand->type);
-        if (ptrType->pointee == &Types::ANY_TYPE)
-            throw KMYCompileError("Cannot dereference any*; first assign it to a typed pointer.");
-        if (ptrType->pointee == &Types::VOID_TYPE)
-            throw KMYCompileError("Cannot dereference void*.");
-        e.type = ptrType->pointee;
+        if (!e.operand->type) throw KMYCompileError("[SERIOUS] operand type not set!!!!");
+
+        if (e.operand->type->kind == TypeKind::POINTER) {
+            auto* ptrType = static_cast<PointerType*>(e.operand->type);
+            if (ptrType->pointee == &Types::ANY_TYPE)
+                throw KMYCompileError("Cannot dereference any*; first assign it to a typed pointer.");
+            if (ptrType->pointee == &Types::VOID_TYPE)
+                throw KMYCompileError("Cannot dereference void*");
+            e.type = ptrType->pointee;
+        } else if (e.operand->type->kind == TypeKind::REFERENCE) {
+            auto* refType = static_cast<ReferenceType*>(e.operand->type);
+            if (refType->referent == &Types::ANY_TYPE)
+                throw KMYCompileError("Cannot dereference any*; first assign it to a typed pointer.");
+            if (refType->referent == &Types::VOID_TYPE)
+                throw KMYCompileError("Cannot dereference void*");
+            e.type = refType->referent;
+        } else throw KMYCompileError("Deference on non pointer nor reference.");
         return;
     } else if (e.operand->type != &Types::INT_TYPE) {
         throw std::runtime_error("Unary operator only supports int operand... for now.");

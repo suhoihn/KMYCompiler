@@ -1,0 +1,13 @@
+fun read(r: &int): int {
+    return *r;
+}
+
+fun checkBorrow() {
+    let first = 3;
+    let second = 42;
+    let r: &int = &second;
+    print(read(r));
+    print(read(&first));
+}
+
+checkBorrow();

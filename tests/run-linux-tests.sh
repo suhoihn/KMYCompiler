@@ -9,7 +9,8 @@ mkdir -p build/linux-tests
 build_dir=$(mktemp -d "$PWD/build/linux-tests/run-XXXXXX")
 sources=(
     Compiler/main.cpp Semantics/MethodLower.cpp Semantics/SymbolScopeBuilder.cpp
-    Semantics/Resolver.cpp Semantics/ReferenceChecker.cpp Semantics/ClosureAnalyser.cpp
+    Semantics/Resolver.cpp Semantics/Place.cpp Semantics/BorrowChecker.cpp
+    Semantics/ReferenceChecker.cpp Semantics/ClosureAnalyser.cpp
     Semantics/TypeInterner.cpp Semantics/DeclTypeResolver.cpp Compiler/compiler.cpp
     BytecodeVM/vm.cpp Utils/NativeFunctionImpl.cpp Utils/utils.cpp Utils/FrontendJson.cpp
     Utils/PrettyAst.cpp Utils/SymbolPrinter.cpp Utils/DefaultVisitor.cpp Core/lexer.cpp

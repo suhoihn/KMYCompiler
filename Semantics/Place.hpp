@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <variant>
 #include <vector>
 
@@ -39,3 +40,6 @@ struct Place {
     Type* type = nullptr; // Type stored at the final location.
     std::vector<Projection> projections;
 };
+
+// Describe the storage denoted by an expression after name and type resolution.
+std::optional<Place> resolvePlace(const ExprPtr& expr);

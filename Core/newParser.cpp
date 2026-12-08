@@ -989,7 +989,7 @@ ExprPtr Parser::parse_prefix() {
             return parse_newExpr();
 
         // Unary operators. '&' and '*' reuse BitAnd and Star tokens; their
-        // prefix position distinguishes address-of/dereference from the
+        // prefix position distinguishes borrowing and dereferencing from the
         // binary operators handled by parse_expression's Pratt loop.
         case TokenType::Plus:
         case TokenType::Minus:
@@ -1000,13 +1000,14 @@ ExprPtr Parser::parse_prefix() {
             return std::make_shared<UnaryExpr>(toUnaryOp(tok.type), std::move(right));
         }
         case TokenType::BitAnd: {
+            UnaryOp op = UnaryOp::Borrow;
             const Token marker = peek();
             if (marker.type == TokenType::Identifier && marker.lexeme == "raw" &&
                 tok.endIdx == marker.startIdx) {
                 const Token& operand = tokens[current + 1];
                 if (marker.endIdx < operand.startIdx) {
                     // Consume the contextual marker only before a separate operand.
-                    // This leaves legacy expressions like &raw and &raw[0] intact.
+                    // In &raw and &raw[0], raw is the name being borrowed.
                     switch (operand.type) {
                         case TokenType::Identifier:
                         case TokenType::KeywordThis:
@@ -1030,6 +1031,7 @@ ExprPtr Parser::parse_prefix() {
                         case TokenType::PlusPlus:
                         case TokenType::MinusMinus:
                             advance();
+                            op = UnaryOp::AddressOf;
                             break;
                         default:
                             break;
@@ -1037,7 +1039,7 @@ ExprPtr Parser::parse_prefix() {
                 }
             }
             ExprPtr right = parse_expression(BP_UNARY);
-            return std::make_shared<UnaryExpr>(UnaryOp::AddressOf, std::move(right));
+            return std::make_shared<UnaryExpr>(op, std::move(right));
         }
         case TokenType::PlusPlus: {
             // Prefix increment: ++x
@@ -1055,7 +1057,7 @@ ExprPtr Parser::parse_prefix() {
 }
 
 /*
-type        → ( basicType | functionType | recordType | scopedType ) ( '*' | arraySuffix )* '?'?
+type        → '&' type | "shared"? ( basicType | functionType | recordType | scopedType ) ( '*' | arraySuffix )* '?'?
 basicType   → "int" | "string" | "bool" | "any" | "void"
 
 functionType → '(' typeList? ')' "->" type
@@ -1164,12 +1166,17 @@ TypeNodePtr Parser::parse_scopedType() {
     return std::make_shared<ScopedTypeNode>(std::move(parts));
 }
 
-// type -> "shared"? baseType ( '*' | arraySuffix )* '?'?
+// type -> '&' type | "shared"? baseType ( '*' | arraySuffix )* '?'?
+// '&' wraps the complete type that follows it, so `&int*` refers to an int pointer.
 // Each '*' wraps the type parsed so far: `int**` is pointer-to-pointer,
 // `int*[]` is an array of pointers, and `int[]*` is pointer-to-array.
 // A trailing '?' wraps the complete type, e.g. `int*?` or `int[]?`.
 // `shared` wraps the completed base/suffix type in a SharedTypeNode.
 TypeNodePtr Parser::parse_type(bool parseArraySuffix) {
+    if (match(TokenType::BitAnd)) {
+        return std::make_shared<ReferenceTypeNode>(parse_type(parseArraySuffix));
+    }
+
     const bool hasSharedQualifier = match(TokenType::KeywordShared);
     TypeNodePtr result = nullptr;
     if (check(TokenType::LeftParen)) {

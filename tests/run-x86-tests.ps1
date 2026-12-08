@@ -23,6 +23,8 @@ $compilerSources = @(
     'Semantics/MethodLower.cpp',
     'Semantics/SymbolScopeBuilder.cpp',
     'Semantics/Resolver.cpp',
+    'Semantics/Place.cpp',
+    'Semantics/BorrowChecker.cpp',
     'Semantics/ReferenceChecker.cpp',
     'Semantics/ClosureAnalyser.cpp',
     'Semantics/TypeInterner.cpp',
@@ -131,6 +133,7 @@ try {
         @{ Name = 'arrays'; Source = 'tests/x86/arrays.kmy'; Expected = 'tests/x86/arrays.expected' },
         @{ Name = 'pointers'; Source = 'tests/x86/pointers.kmy'; Expected = 'tests/x86/pointers.expected' },
         @{ Name = 'pointers_nasty'; Source = 'tests/x86/pointers_nasty.kmy'; Expected = 'tests/x86/pointers_nasty.expected' },
+        @{ Name = 'borrow_local'; Source = 'tests/x86/borrow_local.kmy'; Expected = 'tests/x86/borrow_local.expected' },
         @{ Name = 'frame_slot_parameters'; Source = 'tests/x86/frame_slot_parameters.kmy'; Expected = 'tests/x86/frame_slot_parameters.expected' },
         @{ Name = 'frame_slot_recursion'; Source = 'tests/x86/frame_slot_recursion.kmy'; Expected = 'tests/x86/frame_slot_recursion.expected' },
         @{ Name = 'frame_slot_control_flow'; Source = 'tests/x86/frame_slot_control_flow.kmy'; Expected = 'tests/x86/frame_slot_control_flow.expected' },
@@ -217,6 +220,9 @@ try {
     }
 
     $rejectedTests = @(
+        @{ Name = 'borrow_return_local'; Source = 'tests/x86/borrow_return_local.kmy'; Diagnostic = "Cannot return a reference to local 'value'." },
+        @{ Name = 'borrow_return_alias'; Source = 'tests/x86/borrow_return_alias.kmy'; Diagnostic = "Cannot return a reference to local 'value'." },
+        @{ Name = 'borrow_return_branch'; Source = 'tests/x86/borrow_return_branch.kmy'; Diagnostic = "Cannot return a reference to local 'value'." },
         @{ Name = 'malloc_wrong_arg'; Source = 'tests/x86/malloc_wrong_arg.kmy'; Diagnostic = 'Argument type mismatch.' },
         @{ Name = 'free_wrong_arg'; Source = 'tests/x86/free_wrong_arg.kmy'; Diagnostic = 'Argument type mismatch.' },
         @{ Name = 'malloc_opaque_deref'; Source = 'tests/x86/malloc_opaque_deref.kmy'; Diagnostic = 'Cannot dereference any*' }

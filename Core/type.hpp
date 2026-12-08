@@ -93,10 +93,10 @@ struct SharedTypeNode : TypeNode {
 };
 
 struct ReferenceTypeNode : TypeNode {
-    TypeNodePtr innerType;
+    TypeNodePtr referent;
 
-    explicit ReferenceTypeNode(TypeNodePtr inner)
-        : TypeNode(TypeNodeKind::REFERENCE), innerType(std::move(inner)) {}
+    explicit ReferenceTypeNode(TypeNodePtr referent)
+        : TypeNode(TypeNodeKind::REFERENCE), referent(std::move(referent)) {}
 };
 
 
@@ -113,12 +113,13 @@ enum class TypeKind {
     STRUCTUAL, // annonymous records {...}
     INSTANCE, // record or class instances
     FUNCTION, // Just denotes that the type is a function. 
-    VOID, // Denotes no type. Only used for functions.
+    VOID, // Denotes no type. Only used for functions. (TODO: Unit?)
     ENUM,
     ANY,
     UNKNOWN,
     UNINITIALISED, // TODO: not rly a type, should be separate bool flag?
-    NULLABLE
+    NULLABLE,
+    REFERENCE, // &T types.
 };
 
 struct Type {
@@ -213,6 +214,11 @@ struct StructualType : Type {
 };
 
 // TODO: Use those instead of symbols later...
+struct ReferenceType : Type {
+    Type* referent;
+    explicit ReferenceType(Type* referent) : Type(TypeKind::REFERENCE), referent(referent) {}
+};
+
 // RLY TODO i hate parallel vectors like there(^^^^^^^^)
 struct FieldInfo {
     int offset;
