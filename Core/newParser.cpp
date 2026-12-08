@@ -995,10 +995,49 @@ ExprPtr Parser::parse_prefix() {
         case TokenType::Minus:
         case TokenType::Bang:
         case TokenType::BitNot: // ~
-        case TokenType::BitAnd: // &
         case TokenType::Star: {
             ExprPtr right = parse_expression(BP_UNARY);
             return std::make_shared<UnaryExpr>(toUnaryOp(tok.type), std::move(right));
+        }
+        case TokenType::BitAnd: {
+            const Token marker = peek();
+            if (marker.type == TokenType::Identifier && marker.lexeme == "raw" &&
+                tok.endIdx == marker.startIdx) {
+                const Token& operand = tokens[current + 1];
+                if (marker.endIdx < operand.startIdx) {
+                    // Consume the contextual marker only before a separate operand.
+                    // This leaves legacy expressions like &raw and &raw[0] intact.
+                    switch (operand.type) {
+                        case TokenType::Identifier:
+                        case TokenType::KeywordThis:
+                        case TokenType::KeywordNew:
+                        case TokenType::KeywordFun:
+                        case TokenType::KeywordTrue:
+                        case TokenType::KeywordFalse:
+                        case TokenType::KeywordNull:
+                        case TokenType::Int:
+                        case TokenType::Double:
+                        case TokenType::StringLiteral:
+                        case TokenType::LeftParen:
+                        case TokenType::LeftBracket:
+                        case TokenType::LeftBrace:
+                        case TokenType::Plus:
+                        case TokenType::Minus:
+                        case TokenType::Bang:
+                        case TokenType::BitNot:
+                        case TokenType::BitAnd:
+                        case TokenType::Star:
+                        case TokenType::PlusPlus:
+                        case TokenType::MinusMinus:
+                            advance();
+                            break;
+                        default:
+                            break;
+                    }
+                }
+            }
+            ExprPtr right = parse_expression(BP_UNARY);
+            return std::make_shared<UnaryExpr>(UnaryOp::AddressOf, std::move(right));
         }
         case TokenType::PlusPlus: {
             // Prefix increment: ++x

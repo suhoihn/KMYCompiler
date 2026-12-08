@@ -220,6 +220,7 @@ try {
         @{ Name = 'malloc_wrong_arg'; Source = 'tests/x86/malloc_wrong_arg.kmy'; Diagnostic = 'Argument type mismatch.' },
         @{ Name = 'free_wrong_arg'; Source = 'tests/x86/free_wrong_arg.kmy'; Diagnostic = 'Argument type mismatch.' },
         @{ Name = 'malloc_opaque_deref'; Source = 'tests/x86/malloc_opaque_deref.kmy'; Diagnostic = 'Cannot dereference any*' }
+        @{ Name = 'raw_address_non_lvalue'; Source = 'tests/x86/raw_address_non_lvalue.kmy'; Diagnostic = 'Address-of requires an lvalue operand.' }
         @{ Name = 'immutable_assignment'; Source = 'tests/x86/immutable_assignment.kmy'; Diagnostic = 'Assignment to a constant variable "answer"' }
         @{ Name = 'immutable_increment'; Source = 'tests/x86/immutable_increment.kmy'; Diagnostic = 'Increment/decrement of constant variable "answer"' }
         @{ Name = 'immutable_field_assignment'; Source = 'tests/x86/immutable_field_assignment.kmy'; Diagnostic = 'Assignment to a constant field "value"' }

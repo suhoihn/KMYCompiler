@@ -1,12 +1,12 @@
 fun sum(depth: int): int {
     var value = depth;
-    let outerAddress = &value;
+    let outerAddress = &raw value;
     if (depth == 0) { return *outerAddress; }
 
     let child = sum(depth - 1);
     {
         var value = 10;
-        let innerAddress = &value;
+        let innerAddress = &raw value;
         *innerAddress = *innerAddress + 1;
         *outerAddress = *outerAddress + child;
         print(*innerAddress);

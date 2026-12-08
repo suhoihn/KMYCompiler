@@ -32,7 +32,7 @@ print(x.x); // 42
 
 fun probe() {
     var x = 1;
-    let p = &x;
+    let p = &raw x;
     x = 2;
     print(*p);
 }

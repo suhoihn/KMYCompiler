@@ -61,7 +61,7 @@ comparison      → shift (("<" | "<=" | ">" | ">=") shift)*
 shift           → term (("<<" | ">>") term)*
 term            → factor (("+" | "-") factor)*
 factor          → prefix (("*" | "/" | "%") prefix)*
-prefix          → ("+" | "-" | "!" | "~" | "&" | "*") prefix
+prefix          → ("+" | "-" | "!" | "~" | "&" | "&raw" | "*") prefix
                 | postfix
 postfix         → primary (callSuffix | indexSuffix | fieldSuffix | "!!")*
 callSuffix      → "(" arguments? ")"
@@ -93,6 +93,9 @@ assignmentOp    → "=" | "+=" | "-=" | "*=" | "/="
 ```
 
 `assignment` is right-associative (`a = b = 1` means `a = (b = 1)`). The other binary operators are left-associative. The prefix `&` and `*` mean address-of and dereference; the same characters are binary bitwise-AND and multiplication in infix position. `!!` is postfix; `??` is binary. Function calls, indexing, fields, and `!!` bind tighter than prefix operators. `new Foo(...)` requires an unqualified class/record name; `new int[count + 1]` accepts an expression for the array length. A bare integer length retains a fixed-length array type. A record literal beginning with `{` at the start of a statement is parsed as a block; parenthesize it if you need it there as an expression.
+
+`&raw x` takes the same raw address as legacy `&x`. Write `&raw` together and
+separate it from its operand. `raw` can still be used as an identifier.
 
 ```text
 /*

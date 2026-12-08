@@ -18,7 +18,8 @@ enum class TypeNodeKind {
     SCOPED, // For types with a scope (e.g., Foo::Bar. Notice that this is different from enum access like Color::Black)
     POINTER,
     SHARED,
-    NULLABLE
+    NULLABLE,
+    REFERENCE,
 };
 
 struct TypeNode {
@@ -90,6 +91,14 @@ struct SharedTypeNode : TypeNode {
     explicit SharedTypeNode(TypeNodePtr inner)
         : TypeNode(TypeNodeKind::SHARED), innerType(std::move(inner)) {}
 };
+
+struct ReferenceTypeNode : TypeNode {
+    TypeNodePtr innerType;
+
+    explicit ReferenceTypeNode(TypeNodePtr inner)
+        : TypeNode(TypeNodeKind::REFERENCE), innerType(std::move(inner)) {}
+};
+
 
 enum class TypeKind {
     INT,

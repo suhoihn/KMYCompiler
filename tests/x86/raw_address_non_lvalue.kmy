@@ -1,0 +1,1 @@
+let pointer = &raw 42;
