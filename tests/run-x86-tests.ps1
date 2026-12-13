@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
-    [switch]$KeepArtifacts
+    [switch]$KeepArtifacts,
+    [switch]$Coverage
 )
 
 $ErrorActionPreference = 'Stop'
@@ -24,7 +25,6 @@ $compilerSources = @(
     'Semantics/SymbolScopeBuilder.cpp',
     'Semantics/Resolver.cpp',
     'Semantics/Place.cpp',
-    'Semantics/BorrowChecker.cpp',
     'Semantics/ReferenceChecker.cpp',
     'Semantics/ClosureAnalyser.cpp',
     'Semantics/TypeInterner.cpp',
@@ -55,8 +55,43 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Failed to build the native runtime.' }
 
     Write-Host 'Building compiler...'
-    & g++ -std=c++20 @compilerSources -o $compiler
+    $compilerFlags = @('-std=c++20')
+    if ($Coverage) { $compilerFlags += @('-g', '-O0', '--coverage') }
+    # Share the instrumented object so both executables contribute to its coverage.
+    $borrowObject = Join-Path $buildDir 'kmyc-x86-tests-BorrowChecker.o'
+    & g++ @compilerFlags -c (Join-Path $repoRoot 'Semantics/BorrowChecker.cpp') -o $borrowObject
+    if ($LASTEXITCODE -ne 0) { throw 'Failed to build the borrow checker.' }
+    & g++ @compilerFlags @compilerSources $borrowObject -o $compiler
     if ($LASTEXITCODE -ne 0) { throw 'Failed to build the compiler.' }
+
+    $hirTest = Join-Path $buildDir 'borrow-checker-hir.exe'
+    & g++ @compilerFlags (Join-Path $repoRoot 'tests/borrow_checker_hir.cpp') $borrowObject -o $hirTest
+    if ($LASTEXITCODE -ne 0) { throw 'Failed to build the borrow checker HIR test.' }
+    $hirStartInfo = [System.Diagnostics.ProcessStartInfo]::new($hirTest)
+    $hirStartInfo.UseShellExecute = $false
+    $hirStartInfo.CreateNoWindow = $true
+    $hirStartInfo.RedirectStandardOutput = $true
+    $hirStartInfo.RedirectStandardError = $true
+    $probe = [System.Diagnostics.Process]::new()
+    $probe.StartInfo = $hirStartInfo
+    $previousErrorMode = [KmyTestErrorMode]::SetErrorMode(2)
+    try {
+        [void]$probe.Start()
+        $hirOutput = $probe.StandardOutput.ReadToEndAsync()
+        $hirError = $probe.StandardError.ReadToEndAsync()
+        if (-not $probe.WaitForExit(5000)) {
+            $probe.Kill()
+            [void]$probe.WaitForExit(2000)
+            throw 'Borrow checker HIR test timed out and was terminated.'
+        }
+        if ($probe.ExitCode -ne 0) {
+            throw "Borrow checker HIR test failed: $($hirOutput.Result)`n$($hirError.Result)"
+        }
+    } finally {
+        $probe.Dispose()
+        [void][KmyTestErrorMode]::SetErrorMode($previousErrorMode)
+    }
+    Write-Host 'PASS borrow checker HIR return operand guard'
 
     $helpText = & $compiler --help | Out-String
     if (-not $helpText.Contains('2026 (c) KMY')) {
@@ -134,6 +169,10 @@ try {
         @{ Name = 'pointers'; Source = 'tests/x86/pointers.kmy'; Expected = 'tests/x86/pointers.expected' },
         @{ Name = 'pointers_nasty'; Source = 'tests/x86/pointers_nasty.kmy'; Expected = 'tests/x86/pointers_nasty.expected' },
         @{ Name = 'borrow_local'; Source = 'tests/x86/borrow_local.kmy'; Expected = 'tests/x86/borrow_local.expected' },
+        @{ Name = 'borrow_rebind'; Source = 'tests/x86/borrow_rebind.kmy'; Expected = 'tests/x86/borrow_rebind.expected' },
+        @{ Name = 'borrow_last_use_paths'; Source = 'tests/x86/borrow_last_use_paths.kmy'; Expected = 'tests/x86/borrow_last_use_paths.expected' },
+        @{ Name = 'borrow_branch_local'; Source = 'tests/x86/borrow_branch_local.kmy'; Expected = 'tests/x86/borrow_branch_local.expected' },
+        @{ Name = 'borrow_return_caller'; Source = 'tests/x86/borrow_return_caller.kmy'; Expected = 'tests/x86/borrow_return_caller.expected' },
         @{ Name = 'frame_slot_parameters'; Source = 'tests/x86/frame_slot_parameters.kmy'; Expected = 'tests/x86/frame_slot_parameters.expected' },
         @{ Name = 'frame_slot_recursion'; Source = 'tests/x86/frame_slot_recursion.kmy'; Expected = 'tests/x86/frame_slot_recursion.expected' },
         @{ Name = 'frame_slot_control_flow'; Source = 'tests/x86/frame_slot_control_flow.kmy'; Expected = 'tests/x86/frame_slot_control_flow.expected' },
@@ -153,6 +192,7 @@ try {
         @{ Name = 'string_int_hash_map'; Source = 'Examples/StringIntHashMap.kmy'; Expected = 'tests/x86/string_int_hash_map.expected' },
         @{ Name = 'conways_life'; Source = 'Examples/ConwaysLife.kmy'; Expected = 'tests/x86/conways_life.expected' },
         @{ Name = 'string_ops'; Source = 'Examples/StringOps.kmy'; Expected = 'tests/x86/string_ops.expected' },
+        @{ Name = 'nullable_short_circuit'; Source = 'tests/x86/nullable_short_circuit.kmy'; Expected = 'tests/x86/nullable_short_circuit.expected' },
         @{ Name = 'file_io'; Source = 'Examples/FileIO.kmy'; Expected = 'tests/x86/file_io.expected' },
         @{ Name = 'enum_x86'; Source = 'Examples/EnumX86.kmy'; Expected = 'tests/x86/enum_x86.expected' },
         @{ Name = 'modules'; Source = 'tests/x86/modules/main.kmy'; Expected = 'tests/x86/modules.expected' },
@@ -220,9 +260,23 @@ try {
     }
 
     $rejectedTests = @(
-        @{ Name = 'borrow_return_local'; Source = 'tests/x86/borrow_return_local.kmy'; Diagnostic = "Cannot return a reference to local 'value'." },
-        @{ Name = 'borrow_return_alias'; Source = 'tests/x86/borrow_return_alias.kmy'; Diagnostic = "Cannot return a reference to local 'value'." },
-        @{ Name = 'borrow_return_branch'; Source = 'tests/x86/borrow_return_branch.kmy'; Diagnostic = "Cannot return a reference to local 'value'." },
+        @{ Name = 'borrow_return_local'; Source = 'tests/x86/borrow_return_local.kmy'; Diagnostic = 'Returning reference to local is not allowed.' },
+        @{ Name = 'borrow_return_alias'; Source = 'tests/x86/borrow_return_alias.kmy'; Diagnostic = 'Returning reference to local is not allowed.' },
+        @{ Name = 'borrow_return_branch'; Source = 'tests/x86/borrow_return_branch.kmy'; Diagnostic = 'Returning reference to local is not allowed.' },
+        @{ Name = 'borrow_return_loop'; Source = 'tests/x86/borrow_return_loop.kmy'; Diagnostic = 'Returning reference to local is not allowed.' },
+        @{ Name = 'borrow_overwrite_alias'; Source = 'tests/x86/borrow_overwrite_alias.kmy'; Diagnostic = 'Overwrite of local when its reference is still there' },
+        @{ Name = 'borrow_overwrite_call'; Source = 'tests/x86/borrow_overwrite_call.kmy'; Diagnostic = 'Overwrite of local when its reference is still there' },
+        @{ Name = 'borrow_overwrite_branch'; Source = 'tests/x86/borrow_overwrite_branch.kmy'; Diagnostic = 'Overwrite of local when its reference is still there' },
+        @{ Name = 'borrow_overwrite_join_then'; Source = 'tests/x86/borrow_overwrite_join_then.kmy'; Diagnostic = 'Overwrite of local when its reference is still there' },
+        @{ Name = 'borrow_overwrite_join_else'; Source = 'tests/x86/borrow_overwrite_join_else.kmy'; Diagnostic = 'Overwrite of local when its reference is still there' },
+        @{ Name = 'borrow_overwrite_loop'; Source = 'tests/x86/borrow_overwrite_loop.kmy'; Diagnostic = 'Overwrite of local when its reference is still there' },
+        @{ Name = 'borrow_write'; Source = 'tests/x86/borrow_write.kmy'; Diagnostic = 'Cannot write through a read-only reference.' },
+        @{ Name = 'borrow_compound_write'; Source = 'tests/x86/borrow_compound_write.kmy'; Diagnostic = 'Cannot write through a read-only reference.' },
+        @{ Name = 'borrow_increment'; Source = 'tests/x86/borrow_increment.kmy'; Diagnostic = 'Cannot write through a read-only reference.' },
+        @{ Name = 'borrow_decrement'; Source = 'tests/x86/borrow_decrement.kmy'; Diagnostic = 'Cannot write through a read-only reference.' },
+        @{ Name = 'borrow_index_write'; Source = 'tests/x86/borrow_index_write.kmy'; Diagnostic = 'Cannot write through a read-only reference.' },
+        @{ Name = 'borrow_field_write'; Source = 'tests/x86/borrow_field_write.kmy'; Diagnostic = 'Cannot write through a read-only reference.' },
+        @{ Name = 'borrow_rebind_immutable'; Source = 'tests/x86/borrow_rebind_immutable.kmy'; Diagnostic = 'Assignment to a constant variable "reference"' },
         @{ Name = 'malloc_wrong_arg'; Source = 'tests/x86/malloc_wrong_arg.kmy'; Diagnostic = 'Argument type mismatch.' },
         @{ Name = 'free_wrong_arg'; Source = 'tests/x86/free_wrong_arg.kmy'; Diagnostic = 'Argument type mismatch.' },
         @{ Name = 'malloc_opaque_deref'; Source = 'tests/x86/malloc_opaque_deref.kmy'; Diagnostic = 'Cannot dereference any*' }
@@ -232,8 +286,10 @@ try {
         @{ Name = 'immutable_field_assignment'; Source = 'tests/x86/immutable_field_assignment.kmy'; Diagnostic = 'Assignment to a constant field "value"' }
         @{ Name = 'immutable_parameter_assignment'; Source = 'tests/x86/immutable_parameter_assignment.kmy'; Diagnostic = 'Assignment to a constant variable "value"' }
         @{ Name = 'immutable_without_initializer'; Source = 'tests/x86/immutable_without_initializer.kmy'; Diagnostic = 'Uninit expr not yet.' }
+        @{ Name = 'parser_missing_operand'; Source = 'tests/x86/parser_missing_operand.kmy'; Diagnostic = 'Unexpected token in expression' }
+        @{ Name = 'module_import_cycle'; Source = 'tests/x86/modules/cycle_a.kmy'; Diagnostic = 'Circular import involving:' }
     )
-    foreach ($test in $rejectedTests) {
+    function Invoke-CompileProbe($test) {
         $source = Join-Path $repoRoot $test.Source
         # These cases intentionally write diagnostics to stderr. Keep PowerShell
         # from treating that expected output as a terminating script error.
@@ -241,19 +297,25 @@ try {
         $ErrorActionPreference = 'Continue'
         try {
             $result = (& $compiler $source -asm --no-run -o (Join-Path $buildDir $test.Name) 2>&1 | Out-String)
+            return @{ Code = $LASTEXITCODE; Text = $result }
         }
         finally {
             $ErrorActionPreference = $previousErrorAction
         }
-        if ($LASTEXITCODE -ne 1 -or -not $result.Contains($test.Diagnostic)) {
-            throw "Expected compile error not found: $($test.Name)`n$result"
+    }
+    foreach ($test in $rejectedTests) {
+        $result = Invoke-CompileProbe $test
+        if ($result.Code -ne 1 -or -not $result.Text.Contains($test.Diagnostic)) {
+            throw "Expected compile error not found: $($test.Name)`n$($result.Text)"
         }
         Write-Host "PASS $($test.Name) (rejected)"
     }
+
 }
 finally {
     Pop-Location
-    if (-not $KeepArtifacts -and (Test-Path -LiteralPath $buildDir)) {
+    if ($Coverage) { Write-Host "Coverage artifacts: $buildDir" }
+    if (-not $KeepArtifacts -and -not $Coverage -and (Test-Path -LiteralPath $buildDir)) {
         $resolvedRepoRoot = (Resolve-Path -LiteralPath $repoRoot).Path
         $resolvedBuildRoot = (Resolve-Path -LiteralPath $buildRoot).Path
         $resolvedBuildDir = (Resolve-Path -LiteralPath $buildDir).Path

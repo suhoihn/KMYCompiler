@@ -5,7 +5,8 @@ param(
     [string]$TestName = '',
     [switch]$Run,
     [switch]$IncludeKnownGaps,
-    [switch]$KeepGoing
+    [switch]$KeepGoing,
+    [switch]$RuntimeCoverage
 )
 
 # Default is compile/link only. -Run explicitly opts into five-second native tests.
@@ -471,6 +472,26 @@ $tests += @(
         'release id=1 count=0',
         'free id=1',
         'summary alloc=1 retain=1 release=2 free=1 live=0') },
+    @{ Name='zero_trip_initializer'; Output='0'; Trace=@(
+        'alloc id=1 count=1', 'release id=1 count=0', 'free id=1',
+        'summary alloc=1 retain=0 release=1 free=1 live=0') },
+    @{ Name='alias_field'; Output="9`n9"; Trace=@(
+        'alloc id=1 count=1', 'retain id=1 count=2', 'release id=1 count=1',
+        'release id=1 count=0', 'free id=1',
+        'summary alloc=1 retain=1 release=2 free=1 live=0') },
+    @{ Name='short_circuit_calls'; Output="10`n42`n20`n42`n30"; Trace=@(
+        'alloc id=1 count=1',
+        'retain id=1 count=2', 'release id=1 count=1',
+        'retain id=1 count=2', 'release id=1 count=1',
+        'release id=1 count=0', 'free id=1',
+        'summary alloc=1 retain=2 release=3 free=1 live=0') },
+    @{ Name='loop_replace_with_alias'; Output='42'; Trace=@(
+        'alloc id=1 count=1', 'retain id=1 count=2',
+        'alloc id=2 count=1', 'release id=1 count=1',
+        'alloc id=3 count=1', 'release id=2 count=0', 'free id=2',
+        'release id=3 count=0', 'free id=3',
+        'release id=1 count=0', 'free id=1',
+        'summary alloc=3 retain=1 release=4 free=3 live=0') },
     @{ Name='module_reject_immutable'; ErrorPattern='Assignment to a constant variable' },
     @{ Name='module_reject_function'; ErrorPattern='Assignment to a constant variable' },
     @{ Name='module_reject_enum'; ErrorPattern='Invalid assignment target' },
@@ -512,6 +533,29 @@ try {
         $build = Invoke-BoundedProcess 'g++' (@('-std=c++20') + $sources + @('-o', $compiler)) (Join-Path $buildDir 'compiler-build') 180000
         if ($build.Code -ne 0) { throw "Compiler build failed: $($build.Err)" }
     }
+    $runtimeTest = Join-Path $buildDir 'rc-runtime-test.exe'
+    $link = Invoke-BoundedProcess 'gcc' @('-g', '-O0', 'tests/runtime/rc_runtime_test.c', 'Runtime C Functions/runtime.c', '-o', $runtimeTest) (Join-Path $buildDir 'rc-runtime-test.link') 30000
+    if ($link.Code -ne 0) { throw "RC runtime test build failed: $($link.Err)" }
+    if ($Run) {
+        $result = Invoke-BoundedProcess $runtimeTest @() (Join-Path $buildDir 'rc-runtime-test') 5000
+        if ($result.Code -ne 0) { throw "RC runtime test failed (exit $($result.Code)): $($result.Err)" }
+        Write-Host 'PASS production RC runtime'
+    }
+
+    $guardFlags = @('-std=c11', '-g', '-O0')
+    if ($RuntimeCoverage) { $guardFlags += '--coverage' }
+    $guardObject = Join-Path $buildDir 'rc-guard-runtime.o'
+    $guardTest = Join-Path $buildDir 'rc-guard-test.exe'
+    $build = Invoke-BoundedProcess 'gcc' ($guardFlags + @('-include', 'tests/runtime/rc_runtime_test_hooks.h', '-c', 'Runtime C Functions/runtime.c', '-o', $guardObject)) (Join-Path $buildDir 'rc-guard-runtime.build') 30000
+    if ($build.Code -ne 0) { throw "RC guard runtime build failed: $($build.Err)" }
+    $link = Invoke-BoundedProcess 'gcc' ($guardFlags + @('-DKMY_RC_TEST_HOOKS', 'tests/runtime/rc_runtime_test.c', $guardObject, '-o', $guardTest)) (Join-Path $buildDir 'rc-guard-test.link') 30000
+    if ($link.Code -ne 0) { throw "RC guard test build failed: $($link.Err)" }
+    if ($Run) {
+        $result = Invoke-BoundedProcess $guardTest @() (Join-Path $buildDir 'rc-guard-test') 5000
+        if ($result.Code -ne 0) { throw "RC guard test failed (exit $($result.Code)): $($result.Err)" }
+        Write-Host 'PASS RC allocation failure and invalid-count guards'
+    }
+
     # Check that the test runtime can distinguish balanced RC from actual errors.
     $calibration = Join-Path $buildDir 'trace-selftest.exe'
     $link = Invoke-BoundedProcess 'gcc' @('-g', '-O0', 'tests/runtime/rc_trace_selftest.c', 'tests/runtime/rc_trace_runtime.c', '-o', $calibration) (Join-Path $buildDir 'trace-selftest.link') 30000

@@ -282,6 +282,29 @@ void Resolver::visit(BinaryExpr& e) {
     e.type = testBinary(e.op, e.left->type, e.right->type);
 }
 
+static void checkReferenceWrite(const BaseExpr& target) {
+    // Follow the storage path. An index expression reads its operands.
+    switch (target.kind) {
+        case ExprKind::Get:
+            checkReferenceWrite(*static_cast<const Get&>(target).obj);
+            break;
+        case ExprKind::Index:
+            checkReferenceWrite(*static_cast<const Index&>(target).obj);
+            break;
+        case ExprKind::UnaryExpr: {
+            const auto& unary = static_cast<const UnaryExpr&>(target);
+            if (unary.op == UnaryOp::Dereference &&
+                unary.operand->type->kind == TypeKind::REFERENCE) {
+                throw KMYCompileError("Cannot write through a read-only reference.");
+            }
+            if (unary.op == UnaryOp::ForceUnwrap) checkReferenceWrite(*unary.operand);
+            break;
+        }
+        default:
+            break;
+    }
+}
+
 void Resolver::visit(UnaryExpr& e) {
     e.operand->accept(*this);
     if (e.op == UnaryOp::PreIncrement || e.op == UnaryOp::PreDecrement ||
@@ -292,6 +315,7 @@ void Resolver::visit(UnaryExpr& e) {
             }
             throw KMYCompileError("Increment/decrement operator requires an lvalue operand.");
         }
+        checkReferenceWrite(*e.operand);
     }
     if (e.op == UnaryOp::ForceUnwrap) {
         if (!e.operand->type || e.operand->type->kind != TypeKind::NULLABLE)
@@ -398,6 +422,7 @@ void Resolver::visit(Assignment& e) {
     e.left->accept(*this);
     assigning = false;
     if (!e.left->isLValue()) throw KMYCompileError("Invalid assignment target.");
+    checkReferenceWrite(*e.left);
 
     Type* oldET = expectedType;
     expectedType = e.left->type;
