@@ -1,0 +1,8 @@
+fun bad(flag: bool) {
+    var value = 3;
+    let reference = &value;
+    if (flag) {
+        value = 4;
+    }
+    print(*reference);
+}

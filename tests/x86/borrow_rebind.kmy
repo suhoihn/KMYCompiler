@@ -1,0 +1,17 @@
+fun checkRebind() {
+    let first = 0;
+    let second = 1;
+    var reference: &int = &first;
+    print(*reference);
+    reference = &second;
+
+    var values = [10, 20];
+    values[*reference] = 42;
+    print(values[1]);
+
+    let pointer = &raw values[0];
+    *pointer += 1;
+    print(values[0]);
+}
+
+checkRebind();

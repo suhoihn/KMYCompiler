@@ -1,0 +1,17 @@
+class Box {
+    var value: int = 42;
+    init() {}
+};
+
+fun probe() {
+    let original = new shared Box();
+    var current = original;
+    var i = 0;
+    while (i < 2) {
+        current = new shared Box();
+        i += 1;
+    }
+    print(original.value);
+}
+
+probe();

@@ -1,0 +1,10 @@
+fun bad(input: &int, count: int): &int {
+    let value = 3;
+    var reference = input;
+    var i = 0;
+    while (i < count) {
+        reference = &value;
+        i += 1;
+    }
+    return reference;
+}

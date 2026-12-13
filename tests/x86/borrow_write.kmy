@@ -1,0 +1,5 @@
+fun bad() {
+    var value = 3;
+    var reference = &value;
+    *reference = 4;
+}

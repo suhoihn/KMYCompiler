@@ -1,0 +1,13 @@
+class Box {
+    init() {}
+};
+
+fun probe() {
+    var i = 0;
+    for (let owner = new shared Box(); i < 0; i += 1) {
+        let alias = owner;
+    }
+    print(i);
+}
+
+probe();

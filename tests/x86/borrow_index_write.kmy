@@ -1,0 +1,5 @@
+fun bad() {
+    var values = [1, 2];
+    let reference = &values;
+    (*reference)[0] = 3;
+}

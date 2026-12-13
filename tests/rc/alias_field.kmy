@@ -1,0 +1,16 @@
+class Box {
+    var value: int = 42;
+    init() {}
+};
+
+fun probe() {
+    let owner = new shared Box();
+    {
+        let alias = owner;
+        alias.value = 9;
+        print(owner.value);
+    }
+    print(owner.value);
+}
+
+probe();

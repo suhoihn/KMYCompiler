@@ -1,0 +1,10 @@
+class Box {
+    var value: int = 0;
+    init() {}
+};
+
+fun bad() {
+    let box = new Box();
+    let reference = &box;
+    (*reference).value = 3;
+}

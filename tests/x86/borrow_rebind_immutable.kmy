@@ -1,0 +1,6 @@
+fun bad() {
+    let first = 0;
+    let second = 1;
+    let reference = &first;
+    reference = &second;
+}

@@ -1,0 +1,7 @@
+fun bad() {
+    var value = 3;
+    let reference = &value;
+    let alias = reference;
+    value = 4;
+    print(*alias);
+}

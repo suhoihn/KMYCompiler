@@ -1,0 +1,19 @@
+class Box {
+    var value: int = 42;
+    init() {}
+};
+
+fun inspect(box: shared Box): bool {
+    print(box.value);
+    return true;
+}
+
+fun probe() {
+    let box = new shared Box();
+    if (false && inspect(box)) { print(-1); }
+    if (true || inspect(box)) { print(10); }
+    if (true && inspect(box)) { print(20); }
+    if (false || inspect(box)) { print(30); }
+}
+
+probe();

@@ -1,0 +1,14 @@
+fun bad(flag: bool, input: &int) {
+    var left = 3;
+    var right = 4;
+    let leftRef = &left;
+    let rightRef = &right;
+    var reference = input;
+    if (flag) {
+        reference = leftRef;
+    } else {
+        reference = rightRef;
+    }
+    left = 5;
+    print(*reference);
+}

@@ -1,0 +1,10 @@
+fun fallback(): int {
+    print(9);
+    return 8;
+}
+
+let present: int? = 5;
+let missing: int? = null;
+print(present ?? fallback());
+print(missing ?? fallback());
+print(present!!);

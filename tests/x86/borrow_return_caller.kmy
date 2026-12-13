@@ -1,0 +1,18 @@
+fun select(input: &int, flag: bool): &int {
+    let local = 3;
+    var reference = &local;
+    if (flag) {
+        reference = input;
+    } else {
+        reference = input;
+    }
+    return reference;
+}
+
+fun probe() {
+    let value = 8;
+    print(*select(&value, true));
+    print(*select(&value, false));
+}
+
+probe();
