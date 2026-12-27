@@ -1,0 +1,35 @@
+fun straightLine() {
+    var x = 1;
+    let r: &mut int = &mut x;
+    *r = 42;
+    print(x);
+    x = 3;
+    print(x);
+}
+
+fun branch(flag: bool) {
+    var x = 1;
+    let r = &mut x;
+    if (flag) {
+        *r = 4;
+    } else {
+        x = 5;
+    }
+    print(x);
+}
+
+fun loop() {
+    var x = 0;
+    let r = &mut x;
+    var i = 0;
+    while (i < 3) {
+        *r = i;
+        i += 1;
+    }
+    print(x);
+}
+
+straightLine();
+branch(true);
+branch(false);
+loop();

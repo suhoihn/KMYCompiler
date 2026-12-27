@@ -1,0 +1,12 @@
+fun read(r: &mut int): int {
+    return *r;
+}
+
+fun probe() {
+    var x = 12;
+    let a = &mut x;
+    print(read(a));
+    print(x);
+}
+
+probe();

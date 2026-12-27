@@ -6,6 +6,7 @@
     { "include": "#enumDeclarations" },
     { "include": "#enumAccess" },
     { "include": "#keywords" },
+    { "include": "#ampersandOperators" },
     { "include": "#types" },
     { "include": "#constants" },
     { "include": "#functions" },
@@ -74,6 +75,31 @@
         {
           "match": "\\b(if|else|while|for|break|continue|return|let|var|const|fun|class|init|new|shared|this|record|enum|typealias|import|as|from)\\b",
           "name": "keyword.control.kmy"
+        }
+      ]
+    },
+
+    "ampersandOperators": {
+      "patterns": [
+        {
+          "match": "&&=?",
+          "name": "keyword.operator.logical.kmy"
+        },
+        {
+          "match": "&=",
+          "name": "keyword.operator.assignment.kmy"
+        },
+        {
+          "match": "&mut(?=[ \\t]+[a-zA-Z_0-9\"(\\[{+!~*&-])",
+          "name": "keyword.operator.borrow.mutable.kmy"
+        },
+        {
+          "match": "&raw(?=[ \\t]+[a-zA-Z_0-9\"(\\[{+!~*&-])",
+          "name": "keyword.operator.address-of.raw.kmy"
+        },
+        {
+          "match": "&",
+          "name": "keyword.operator.ampersand.kmy"
         }
       ]
     },

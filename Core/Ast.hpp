@@ -107,6 +107,7 @@ struct Variable : ExprHelper<Variable, ExprKind::Variable> {
 struct UnaryExpr : ExprHelper<UnaryExpr, ExprKind::UnaryExpr>{
     UnaryOp op;
     ExprPtr operand;   
+    bool exclusive = false; // Set by &mut borrows.
 
     // Dereferencing produces a storage location; other unary operators
     // produce temporary values.

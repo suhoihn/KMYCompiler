@@ -1,0 +1,6 @@
+var globalValue = 42;
+
+fun bad() {
+    let reference = &globalValue;
+    print(*reference);
+}

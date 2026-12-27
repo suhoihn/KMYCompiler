@@ -1,0 +1,10 @@
+let fallback = 42;
+
+fun bad(useLocal: bool): &int {
+    let local = 7;
+    var reference = &fallback;
+    if (useLocal) {
+        reference = &local;
+    }
+    return reference;
+}

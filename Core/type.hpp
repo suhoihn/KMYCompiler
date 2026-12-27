@@ -5,6 +5,7 @@
 #include <unordered_map>
 #include <string>
 #include <optional>
+#include <variant>
 
 // Forward decls
 struct VarSymbol;
@@ -94,9 +95,10 @@ struct SharedTypeNode : TypeNode {
 
 struct ReferenceTypeNode : TypeNode {
     TypeNodePtr referent;
+    bool exclusive = false;
 
-    explicit ReferenceTypeNode(TypeNodePtr referent)
-        : TypeNode(TypeNodeKind::REFERENCE), referent(std::move(referent)) {}
+    explicit ReferenceTypeNode(TypeNodePtr referent, bool exclusive = false)
+        : TypeNode(TypeNodeKind::REFERENCE), referent(std::move(referent)), exclusive(exclusive) {}
 };
 
 
@@ -164,16 +166,34 @@ struct ParamTypeInfo {
     Type* type;
 };
 
+// Overload == for FunctionKey
+struct FromParams {
+    std::vector<std::size_t> indices;
+    bool operator==(const FromParams& other) const { return indices == other.indices; }
+};
 
+struct StaticRef {
+    bool operator==(const StaticRef&) const { return true; }
+};
+
+struct UnsupportedRefReturn {
+    bool operator==(const UnsupportedRefReturn&) const { return true; }
+}; // Just left as a TODO().
+
+using ReturnRefSource =
+    std::variant<FromParams, StaticRef, UnsupportedRefReturn>;
 
 struct FunctionType : Type {
     std::vector<Type*> paramTypes;
     Type* returnType;
+    std::optional<ReturnRefSource> retRefSrc;
     bool isNative = false;
 
     // TODO: Move this to varsymbol*! not here!
     std::vector<ParamTypeInfo> info;
     bool infoExists = false;
+
+
 
     // No parameter info exists.
     FunctionType(std::vector<Type*> paramTypes, Type* returnType, bool isNative = false) 
@@ -216,7 +236,10 @@ struct StructualType : Type {
 // TODO: Use those instead of symbols later...
 struct ReferenceType : Type {
     Type* referent;
-    explicit ReferenceType(Type* referent) : Type(TypeKind::REFERENCE), referent(referent) {}
+    bool exclusive = false;
+
+    explicit ReferenceType(Type* referent, bool exclusive = false)
+        : Type(TypeKind::REFERENCE), referent(referent), exclusive(exclusive) {}
 };
 
 // RLY TODO i hate parallel vectors like there(^^^^^^^^)

@@ -85,8 +85,10 @@ std::string typeToString(Type* type) {
 
             return typeToString(p->pointee) + "*";
         }
-        case TypeKind::REFERENCE:
-            return "&" + typeToString(static_cast<const ReferenceType*>(type)->referent);
+        case TypeKind::REFERENCE: {
+            const auto* reference = static_cast<const ReferenceType*>(type);
+            return (reference->exclusive ? "&mut " : "&") + typeToString(reference->referent);
+        }
         case TypeKind::CELL: {
             auto p = static_cast<const CellType*>(type);
 

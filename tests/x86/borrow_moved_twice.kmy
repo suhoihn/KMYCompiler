@@ -1,0 +1,10 @@
+fun bad() {
+    var x = 42;
+    let a = &mut x;
+    let b = a;
+    let c = a;
+    print(*b);
+    print(*c);
+}
+
+bad();

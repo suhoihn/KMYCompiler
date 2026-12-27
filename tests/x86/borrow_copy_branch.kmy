@@ -1,0 +1,12 @@
+fun probe(flag: bool) {
+    let x = 7;
+    let a = &x;
+    if (flag) {
+        let b = a;
+        print(*b);
+    }
+    print(*a);
+}
+
+probe(true);
+probe(false);

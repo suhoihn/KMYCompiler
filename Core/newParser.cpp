@@ -1001,13 +1001,15 @@ ExprPtr Parser::parse_prefix() {
         }
         case TokenType::BitAnd: {
             UnaryOp op = UnaryOp::Borrow;
+            bool exclusive = false;
             const Token marker = peek();
-            if (marker.type == TokenType::Identifier && marker.lexeme == "raw" &&
+            if (marker.type == TokenType::Identifier &&
+                (marker.lexeme == "raw" || marker.lexeme == "mut") &&
                 tok.endIdx == marker.startIdx) {
                 const Token& operand = tokens[current + 1];
                 if (marker.endIdx < operand.startIdx) {
                     // Consume the contextual marker only before a separate operand.
-                    // In &raw and &raw[0], raw is the name being borrowed.
+                    // Bare &raw and &mut borrow the variable with that name.
                     switch (operand.type) {
                         case TokenType::Identifier:
                         case TokenType::KeywordThis:
@@ -1031,7 +1033,8 @@ ExprPtr Parser::parse_prefix() {
                         case TokenType::PlusPlus:
                         case TokenType::MinusMinus:
                             advance();
-                            op = UnaryOp::AddressOf;
+                            exclusive = marker.lexeme == "mut";
+                            if (!exclusive) op = UnaryOp::AddressOf;
                             break;
                         default:
                             break;
@@ -1039,7 +1042,9 @@ ExprPtr Parser::parse_prefix() {
                 }
             }
             ExprPtr right = parse_expression(BP_UNARY);
-            return std::make_shared<UnaryExpr>(op, std::move(right));
+            auto unary = std::make_shared<UnaryExpr>(op, std::move(right));
+            unary->exclusive = exclusive;
+            return unary;
         }
         case TokenType::PlusPlus: {
             // Prefix increment: ++x
@@ -1166,7 +1171,7 @@ TypeNodePtr Parser::parse_scopedType() {
     return std::make_shared<ScopedTypeNode>(std::move(parts));
 }
 
-// type -> '&' type | "shared"? baseType ( '*' | arraySuffix )* '?'?
+// type -> '&' 'mut'? type | "shared"? baseType ( '*' | arraySuffix )* '?'?
 // '&' wraps the complete type that follows it, so `&int*` refers to an int pointer.
 // Each '*' wraps the type parsed so far: `int**` is pointer-to-pointer,
 // `int*[]` is an array of pointers, and `int[]*` is pointer-to-array.
@@ -1174,7 +1179,37 @@ TypeNodePtr Parser::parse_scopedType() {
 // `shared` wraps the completed base/suffix type in a SharedTypeNode.
 TypeNodePtr Parser::parse_type(bool parseArraySuffix) {
     if (match(TokenType::BitAnd)) {
-        return std::make_shared<ReferenceTypeNode>(parse_type(parseArraySuffix));
+        bool exclusive = false;
+        const Token marker = peek();
+        if (marker.type == TokenType::Identifier && marker.lexeme == "mut" &&
+            previous().endIdx == marker.startIdx) {
+            const Token& referent = tokens[current + 1];
+            if (marker.endIdx < referent.startIdx) {
+                switch (referent.type) {
+                    case TokenType::BitAnd:
+                    case TokenType::KeywordShared:
+                    case TokenType::LeftParen:
+                    case TokenType::LeftBrace:
+                    case TokenType::Identifier:
+                    case TokenType::KeywordInt:
+                    case TokenType::KeywordDouble:
+                    case TokenType::KeywordBool:
+                    case TokenType::KeywordString:
+                    case TokenType::KeywordAny:
+                    case TokenType::KeywordVoid:
+                    case TokenType::KeywordI64:
+                    case TokenType::KeywordU64:
+                    case TokenType::KeywordF64:
+                    case TokenType::KeywordByte:
+                        advance();
+                        exclusive = true;
+                        break;
+                    default:
+                        break;
+                }
+            }
+        }
+        return std::make_shared<ReferenceTypeNode>(parse_type(parseArraySuffix), exclusive);
     }
 
     const bool hasSharedQualifier = match(TokenType::KeywordShared);

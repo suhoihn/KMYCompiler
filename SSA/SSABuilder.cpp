@@ -81,7 +81,7 @@ void SSABuilder::clearUnreachableBlocks(HIRFunction* func) {
     }
 
     for (auto it = func->blocks.begin(); it != func->blocks.end();) {
-        if (unreachable.count(*it)) {
+        if (unreachable.contains(*it)) {
             it = func->blocks.erase(it);
         } else {
             ++it;
@@ -92,7 +92,7 @@ void SSABuilder::clearUnreachableBlocks(HIRFunction* func) {
     // Remove those edges to avoid problems in later passes.
     for (auto* block : func->blocks) {
         for (auto it = block->preds.begin(); it != block->preds.end();) {
-            if (unreachable.count(*it)) {
+            if (unreachable.contains(*it)) {
                 it = block->preds.erase(it);
             } else {
                 ++it;
@@ -378,12 +378,12 @@ void SSABuilder::computeDFNaive(HIRFunction* func) {
         for (HIRBlock* Y : func->blocks) {
 
             // X must not strictly dominate Y.
-            if (X != Y && dom[Y].count(X) > 0)
+            if (X != Y && dom[Y].contains(X))
                 continue;
 
             for (HIRBlock* P : Y->preds) {
                 // Does X dominate this predecessor of Y?
-                if (dom[P].count(X) > 0) {
+                if (dom[P].contains(X)) {
                     DF[X].insert(Y);
                     break;
                 }
@@ -526,7 +526,7 @@ void SSABuilder::computePhiPos(HIRFunction* func) {
 
                 // Another definition may have already caused a phi(var)
                 // to be inserted here.
-                if (hasPhi.count(Y) > 0) {
+                if (hasPhi.contains(Y)) {
                     continue;
                 }
 
@@ -570,7 +570,7 @@ void SSABuilder::insertPhis(HIRFunction* func) {
             for (HIRBlock* pred : block->preds) {
                 bool hasDefinition = false;
                 for (HIRBlock* defBlock : defsIt->second) {
-                    if (dom.at(pred).count(defBlock) != 0) {
+                    if (dom.at(pred).contains(defBlock)) {
                         hasDefinition = true;
                         break;
                     }

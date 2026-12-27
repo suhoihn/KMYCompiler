@@ -12,6 +12,10 @@ std::optional<Place> resolvePlace(const ExprPtr& expr) {
                 .projections = {}
             };
         }
+        case ExprKind::ThisExpr: {
+            auto receiver = std::static_pointer_cast<ThisExpr>(expr);
+            return Place{.sym = receiver->symbol, .type = receiver->type, .projections = {}};
+        }
         case ExprKind::ScopeAccess: {
             auto access = std::static_pointer_cast<ScopeAccessExpr>(expr);
             if (!access->symbol) return std::nullopt; // Enum constant, not storage.

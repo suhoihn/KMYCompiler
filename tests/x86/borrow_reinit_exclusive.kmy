@@ -1,0 +1,11 @@
+fun probe() {
+    var x = 3;
+    var y = 8;
+    var a = &mut x;
+    let b = a;
+    a = &mut y;
+    print(*a);
+    print(*b);
+}
+
+probe();

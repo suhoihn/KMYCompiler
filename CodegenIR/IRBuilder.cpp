@@ -801,19 +801,33 @@ void IRBuilder::visit(UnaryExpr& e) {
     } else if (e.op == UnaryOp::Borrow) {
         auto place = resolvePlace(e.operand);
         const auto* fnCtx = currCtx->fnCtx;
-        if (!place || !place->sym || !place->projections.empty() ||
-            place->sym->isModuleGlobal || fnCtx->localMap.count(place->sym) == 0 ||
-            fnCtx->envMap.count(place->sym) != 0) {
-            throw KMYCompileError("I am so sorry. Borrow currently requires an uncaptured stack local.");
+        if (!place || !place->sym || !place->projections.empty()) {
+            throw KMYCompileError("I am so sorry. Borrow currently requires an uncaptured stack local or global.");
         }
 
         IRValue dst = makeValue(e.type);
-        emit({
-            .op = IROp::BORROW,
-            .dst = dst,
-            .imm = getLocalStackSlot(place->sym),
-            .place = std::move(place)
-        });
+        if (place->sym->isModuleGlobal) {
+            if (place->sym->isMutable)
+                throw KMYCompileError("Cannot borrow a mutable global yet.");
+
+            // &global case. Since global's location is static, we don't emit BORROW op.
+            // Instead, we treat it as normal pointers since globals are never freed (until the program dies)
+            emit({
+                .op = IROp::GET_GLOBAL_ADDR,
+                .dst = dst,
+                .imm = place->sym->moduleGlobalSlot
+            });
+        } else {
+            if (!fnCtx->localMap.contains(place->sym) || fnCtx->envMap.contains(place->sym))
+                throw KMYCompileError("Borrow currently requires an uncaptured stack local.");
+
+            emit({
+                .op = IROp::BORROW,
+                .dst = dst,
+                .imm = getLocalStackSlot(place->sym),
+                .place = std::move(place)
+            });
+        }
         setLastValue(dst);
         return;
     }
@@ -997,7 +1011,7 @@ void IRBuilder::visit(Assignment& e) {
         // UNLESS it is an upvalue!
         // Emit SET_ENV for mutable upvalues (like x = 3 where x is not local.)
         std::cout << "[assignment] check: " << sym << std::endl;
-        if (currCtx->locals.count(sym)) {
+        if (currCtx->locals.contains(sym)) {
             std::cout << "[assignment] check: " << sym << " exists in locals. this is an local cell mutation.\n";
             IRLocalInfo* varInfo = getValueFromLocal(currCtx, sym);
             if (varInfo && varInfo->isCell) {
@@ -1015,7 +1029,7 @@ void IRBuilder::visit(Assignment& e) {
         }
         
         // TODO: WTF is this jumble? why are the branches messed up so bad?
-        if (currCtx->upvalues.count(sym) == 0) {
+        if (!currCtx->upvalues.contains(sym)) {
             // non cell mutation.
             // Modifying uncaptured local var on stack.
             // Use its local slot to do it.
@@ -1661,7 +1675,7 @@ void IRBuilder::visit(FunctionExpr& e) {
 
         // Having upvalue means incoming env and parent exists!
         assert(e.functionContext->parent != nullptr); 
-        assert(e.functionContext->parent->envMap.count(up.symbol) > 0);
+        assert(e.functionContext->parent->envMap.contains(up.symbol));
         IRInstr instr {
             .op = IROp::GET_ENV,    
             .dst = v,
@@ -1676,7 +1690,7 @@ void IRBuilder::visit(FunctionExpr& e) {
             // Children captures MY upvalue
             // We need to put it in env so that the children can see my upvalues.
             
-            assert(e.functionContext->envMap.count(up.symbol) > 0);
+            assert(e.functionContext->envMap.contains(up.symbol));
             
             // Here, v is already a pointer from parent's env. so a copy should occur.
             // This is essentially flattening environment.

@@ -5,12 +5,13 @@
 #include "../Core/type.hpp"
 #include "../Core/AstBaseForward.hpp"
 
-ReferenceType* TypeInterner::getReferenceType(Type* referent) {
-    auto it = referenceCache.find(referent);
+ReferenceType* TypeInterner::getReferenceType(Type* referent, bool exclusive) {
+    const ReferenceKey key{referent, exclusive};
+    auto it = referenceCache.find(key);
     if (it != referenceCache.end()) return it->second;
 
-    auto* reference = new ReferenceType(referent);
-    referenceCache[referent] = reference;
+    auto* reference = new ReferenceType(referent, exclusive);
+    referenceCache[key] = reference;
     return reference;
 }
 
@@ -48,17 +49,33 @@ ArrayType* TypeInterner::getArrayType(Type* elementType, std::optional<size_t> f
 
 FunctionType* TypeInterner::getFunctionType(
     std::vector<Type*> paramTypes, 
-    Type* returnType
+    Type* returnType,
+    std::optional<ReturnRefSource> retRefSrc
 ) {
-    FunctionKey fnKey{paramTypes, returnType};
+    // Derive the contract before lookup so declarations and written types share a key.
+    if (!retRefSrc && returnType->kind == TypeKind::REFERENCE) {
+        std::vector<std::size_t> indices;
+        for (std::size_t i = 0; i < paramTypes.size(); ++i) {
+            if (paramTypes[i]->kind == TypeKind::REFERENCE) indices.push_back(i);
+        }
+
+        if (indices.empty())
+            // If it returns a reference but has no ref param, default to static ref.
+            retRefSrc = StaticRef{};
+        else
+            retRefSrc = FromParams{std::move(indices)};
+    }
+
+    FunctionKey fnKey{paramTypes, returnType, retRefSrc};
 
     auto it = fnCache.find(fnKey);
     if (it != fnCache.end()) {
         return it->second;
     }
 
-    // New element type for function.
     FunctionType* newFnType = new FunctionType(paramTypes, returnType);
+    // Return and call checks read the contract from the type carried by HIR.
+    newFnType->retRefSrc = std::move(retRefSrc);
     fnCache[fnKey] = newFnType;
 
     return newFnType;

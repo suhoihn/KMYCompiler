@@ -1,0 +1,11 @@
+fun bad(flag: bool) {
+    var x = 7;
+    let a = &mut x;
+    if (flag) {
+        let b = a;
+        print(*b);
+    }
+    print(*a);
+}
+
+bad(true);

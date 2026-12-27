@@ -111,7 +111,8 @@ inline Type* typeSigToType(Module& module, Scope* currScope, const TypeNodePtr& 
 
         case TypeNodeKind::REFERENCE: {
             const auto& reference = static_cast<const ReferenceTypeNode&>(*type);
-            return TypeInterner::getReferenceType(typeSigToType(module, currScope, reference.referent));
+            return TypeInterner::getReferenceType(
+                typeSigToType(module, currScope, reference.referent), reference.exclusive);
         }
 
         case TypeNodeKind::SHARED: {
@@ -144,7 +145,7 @@ inline Type* typeSigToType(Module& module, Scope* currScope, const TypeNodePtr& 
             std::unordered_map<std::string, Type*> fieldTypes;
 
             for(auto& pair : recordTypeNode.paramTypePairs) {
-                if (fieldTypes.count(pair.first)) {
+                if (fieldTypes.contains(pair.first)) {
                     throw KMYCompileError(
                         "Redeclaration of field name \"" + pair.first + "\" in type signature."
                     );

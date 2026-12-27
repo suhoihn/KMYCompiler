@@ -1,0 +1,23 @@
+let fallback = 42;
+
+fun choose(useInput: bool, input: &int): &int {
+    var reference = &fallback;
+    if (useInput) {
+        reference = input;
+    }
+    return reference;
+}
+
+fun probe() {
+    var value = 7;
+    let fromInput = choose(true, &value);
+    print(*fromInput);
+    value = 8;
+
+    let fromGlobal = choose(false, &value);
+    print(*fromGlobal);
+    value = 9;
+    print(value);
+}
+
+probe();

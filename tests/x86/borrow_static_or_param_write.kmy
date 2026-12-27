@@ -1,0 +1,16 @@
+let fallback = 42;
+
+fun choose(useInput: bool, input: &int): &int {
+    var reference = &fallback;
+    if (useInput) {
+        reference = input;
+    }
+    return reference;
+}
+
+fun bad(useInput: bool) {
+    var value = 7;
+    let reference = choose(useInput, &value);
+    value = 8;
+    print(*reference);
+}

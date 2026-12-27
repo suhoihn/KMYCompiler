@@ -1,0 +1,8 @@
+fun probe() {
+    var x = 1;
+    let p = &raw x;
+    *p = 2;
+    print(x);
+}
+
+probe();

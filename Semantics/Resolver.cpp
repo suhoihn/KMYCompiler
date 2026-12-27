@@ -294,7 +294,9 @@ static void checkReferenceWrite(const BaseExpr& target) {
         case ExprKind::UnaryExpr: {
             const auto& unary = static_cast<const UnaryExpr&>(target);
             if (unary.op == UnaryOp::Dereference &&
-                unary.operand->type->kind == TypeKind::REFERENCE) {
+                unary.operand->type->kind == TypeKind::REFERENCE &&
+                !static_cast<ReferenceType*>(unary.operand->type)->exclusive
+            ) {
                 throw KMYCompileError("Cannot write through a read-only reference.");
             }
             if (unary.op == UnaryOp::ForceUnwrap) checkReferenceWrite(*unary.operand);
@@ -330,7 +332,20 @@ void Resolver::visit(UnaryExpr& e) {
     } else if (e.op == UnaryOp::Borrow) {
         if (!e.operand->isLValue())
             throw KMYCompileError("Borrow requires an lvalue operand.");
-        e.type = TypeInterner::getReferenceType(e.operand->type);
+        if (e.exclusive) {
+            // let/var r = &mut x;
+            // If x is not mutable, reject.
+            // For now, x should be only variable.... TODOTODOTODO!
+            if (e.operand->kind != ExprKind::Variable) {
+                throw KMYCompileError("&mut not applied to a variable!!! I'm not worthy! Blame KMY at Dec 2026! aaaaaaa");
+            }
+
+            auto var = std::static_pointer_cast<Variable>(e.operand);
+            if (!var->symbol->isMutable) {
+                throw KMYCompileError("&mut (variable), but that variable ain't MUTABLE. Did u actually do 'var " + var->name + ";' ?");
+            }
+        }
+        e.type = TypeInterner::getReferenceType(e.operand->type, e.exclusive);
         return;
     } else if (e.op == UnaryOp::Dereference) {
         if (!e.operand->type) throw KMYCompileError("[SERIOUS] operand type not set!!!!");

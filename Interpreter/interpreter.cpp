@@ -168,7 +168,7 @@ void Interpreter::visit(Assignment& e) {
                 auto rec = std::static_pointer_cast<RecordObj>(
                     std::get<ObjectPtr>(obj.data)
                 );
-                if (rec->fields.count(*str)) {
+                if (rec->fields.contains(*str)) {
                     if (isCompound(e.op)) {
                         Value left = rec->fields.at(*str);
                         right = applyBinary(compoundToBinaryOp(e.op), left, right);
@@ -198,7 +198,7 @@ void Interpreter::visit(Assignment& e) {
 
         // Assign field
         if (isCompound(e.op)) {
-            if (!rec->fields.count(get->name)) {
+            if (!rec->fields.contains(get->name)) {
                 throw std::runtime_error("Undefined property " + get->name);
             }
             Value left = rec->fields.at(get->name);
@@ -224,7 +224,7 @@ Value Interpreter::visit(Index& e) {
     // Record
     if (auto *rec = std::get_if<ObjectPtr>(&obj.data)) {
         if (auto *str = std::get_if<std::string>(&idx.data)) {
-            if ((*rec)->fields.count(*str)) {
+            if ((*rec)->fields.contains(*str)) {
                 return (*rec)->fields.at(*str);
             }
             throw std::runtime_error("Property " + *str + " not found in the object.");

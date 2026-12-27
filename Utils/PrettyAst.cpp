@@ -40,6 +40,10 @@ std::string typeSyntax(const TypeNodePtr& type) {
             }
             case TypeNodeKind::POINTER:
                 return typeSyntax(static_cast<const PointerTypeNode&>(*type).pointee) + "*";
+            case TypeNodeKind::REFERENCE: {
+                const auto& reference = static_cast<const ReferenceTypeNode&>(*type);
+                return (reference.exclusive ? "&mut " : "&") + typeSyntax(reference.referent);
+            }
             case TypeNodeKind::SHARED:
                 return "shared " + typeSyntax(static_cast<const SharedTypeNode&>(*type).innerType);
             case TypeNodeKind::NULLABLE:
@@ -155,7 +159,7 @@ void expr(std::ostream& out, const ExprPtr& node, int depth, const std::string& 
     } else if (const auto* n = dynamic_cast<const Variable*>(raw)) {
         line(out, depth, role, "name " + n->name + type);
     } else if (const auto* n = dynamic_cast<const UnaryExpr*>(raw)) {
-        line(out, depth, role, std::string("unary ") + unarySymbol(n->op) + type);
+        line(out, depth, role, std::string("unary ") + (n->exclusive ? "&mut" : unarySymbol(n->op)) + type);
         expr(out, n->operand, depth + 1, "operand: ");
     } else if (const auto* n = dynamic_cast<const BinaryExpr*>(raw)) {
         line(out, depth, role, std::string("binary ") + binarySymbol(n->op) + type);

@@ -1,0 +1,6 @@
+fun bad() {
+    var x = 1;
+    let r = &mut x;
+    print(x);
+    *r = 2;
+}

@@ -1,0 +1,16 @@
+fun read(r: &int): int {
+    return *r;
+}
+
+fun probe() {
+    let x = 42;
+    let a: &int = &x;
+    let b = a;
+    let c = b;
+    print(*a);
+    print(read(b));
+    print(read(b));
+    print(*c);
+}
+
+probe();

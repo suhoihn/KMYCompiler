@@ -57,7 +57,7 @@ VarSymbol* SymbolScopeBuilder::declareVar(const std::string& name, bool isMutabl
     // Import aliases are file-level compile-time qualifiers (`math::Vector`).
     // Reserve them only in the module scope; a function-local `math` is a
     // normal lexical variable and cannot make `math::...` ambiguous there.
-    if (currScope == globalScope && module.imports.count(name) > 0) {
+    if (currScope == globalScope && module.imports.contains(name)) {
         throw KMYCompileError("Name \"" + name + "\" is already used as an import alias.");
     }
 
@@ -84,7 +84,7 @@ TypeSymbol* SymbolScopeBuilder::declareType(const std::string& name, bool isMuta
     // Types share the module-level qualifier namespace with values: allowing
     // `typealias math = int` beside `import ... as math` would make `math::X`
     // ambiguous before the resolver knows whether `math` is a module or type.
-    if (currScope == globalScope && module.imports.count(name) > 0) {
+    if (currScope == globalScope && module.imports.contains(name)) {
         throw KMYCompileError("Type name \"" + name + "\" is already used as an import alias.");
     }
 

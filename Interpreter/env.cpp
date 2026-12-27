@@ -13,7 +13,7 @@ void Env::define(const std::string& name, const Value& value) {
 
 void Env::assign(const std::string& name, const Value& value) {
     // Note that assign is not for making new variables.
-    if (values.count(name)) {
+    if (values.contains(name)) {
         //Value prevValue = values[name];
         if(!values[name].isMutable) {
             throw std::runtime_error("This value (" + name + ") is not mutable.");
@@ -34,7 +34,7 @@ void Env::assign(const std::string& name, const Value& value) {
 }
 
 Value Env::get(const std::string& name) const {
-    if (values.count(name)) {
+    if (values.contains(name)) {
         // cout << "[DEBUG] " << name << " is " << values.at(name).toString() << "\n";
         
         return values.at(name);
@@ -64,7 +64,7 @@ void Env::print() const {
 }
 
 bool Env::has(const std::string& name) const {
-    if (values.count(name)) return true;
+    if (values.contains(name)) return true;
     if (parent) return parent->has(name);
     return false;
 }

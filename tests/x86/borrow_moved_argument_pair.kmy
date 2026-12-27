@@ -1,0 +1,11 @@
+fun readBoth(first: &mut int, second: &mut int): int {
+    return *first + *second;
+}
+
+fun bad() {
+    var x = 5;
+    let a = &mut x;
+    print(readBoth(a, a));
+}
+
+bad();

@@ -208,6 +208,7 @@ std::string unaryOpName(UnaryOp op) {
         case UnaryOp::Minus: return "-";
         case UnaryOp::LogicalNot: return "!";
         case UnaryOp::BitNot: return "~";
+        case UnaryOp::Borrow: return "&";
         case UnaryOp::ForceUnwrap: return "!!";
     }
     return "?";
@@ -257,6 +258,10 @@ std::string typeName(const TypeNodePtr& type) {
             }
             case TypeNodeKind::POINTER:
                 return typeName(std::static_pointer_cast<PointerTypeNode>(type)->pointee) + "*";
+            case TypeNodeKind::REFERENCE: {
+                const auto node = std::static_pointer_cast<ReferenceTypeNode>(type);
+                return (node->exclusive ? "&mut " : "&") + typeName(node->referent);
+            }
             case TypeNodeKind::SHARED:
                 return "shared " + typeName(std::static_pointer_cast<SharedTypeNode>(type)->innerType);
             case TypeNodeKind::FUNCTION: {
@@ -315,7 +320,7 @@ public:
         } else if (const auto* n = dynamic_cast<const Variable*>(raw)) {
             leaf("Variable", n->name);
         } else if (const auto* n = dynamic_cast<const UnaryExpr*>(raw)) {
-            begin("UnaryExpr", unaryOpName(n->op)); bool first = true;
+            begin("UnaryExpr", n->exclusive ? "&mut" : unaryOpName(n->op)); bool first = true;
             child(first, "operand", [&] { writeExpr(n->operand); }); end();
         } else if (const auto* n = dynamic_cast<const BinaryExpr*>(raw)) {
             begin("BinaryExpr", binaryOpName(n->op)); bool first = true;

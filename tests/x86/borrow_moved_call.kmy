@@ -1,0 +1,12 @@
+fun read(r: &mut int): int {
+    return *r;
+}
+
+fun bad() {
+    var x = 3;
+    let a = &mut x;
+    print(read(a));
+    print(read(a));
+}
+
+bad();

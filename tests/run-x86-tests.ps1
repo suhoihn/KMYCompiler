@@ -162,6 +162,12 @@ try {
     Write-Host 'PASS VM program output and retained debug details'
 
     $tests = @(
+        @{ Name = 'borrow_store_last_use'; Source = 'tests/x86/borrow_store_last_use.kmy'; Expected = 'tests/x86/borrow_store_last_use.expected'; CheckOwnership = $true },
+        @{ Name = 'borrow_copy_readonly'; Source = 'tests/x86/borrow_copy_readonly.kmy'; Expected = 'tests/x86/borrow_copy_readonly.expected'; CheckOwnership = $true },
+        @{ Name = 'borrow_move_exclusive'; Source = 'tests/x86/borrow_move_exclusive.kmy'; Expected = 'tests/x86/borrow_move_exclusive.expected'; CheckOwnership = $true },
+        @{ Name = 'borrow_reinit_exclusive'; Source = 'tests/x86/borrow_reinit_exclusive.kmy'; Expected = 'tests/x86/borrow_reinit_exclusive.expected'; CheckOwnership = $true },
+        @{ Name = 'borrow_copy_branch'; Source = 'tests/x86/borrow_copy_branch.kmy'; Expected = 'tests/x86/borrow_copy_branch.expected'; CheckOwnership = $true },
+        @{ Name = 'borrow_move_call'; Source = 'tests/x86/borrow_move_call.kmy'; Expected = 'tests/x86/borrow_move_call.expected'; CheckOwnership = $true },
         @{ Name = 'control_flow'; Source = 'tests/x86/control_flow.kmy'; Expected = 'tests/x86/control_flow.expected' },
         @{ Name = 'closures'; Source = 'tests/x86/closures.kmy'; Expected = 'tests/x86/closures.expected' },
         @{ Name = 'aggregates'; Source = 'tests/x86/aggregates.kmy'; Expected = 'tests/x86/aggregates.expected' },
@@ -173,6 +179,8 @@ try {
         @{ Name = 'borrow_last_use_paths'; Source = 'tests/x86/borrow_last_use_paths.kmy'; Expected = 'tests/x86/borrow_last_use_paths.expected' },
         @{ Name = 'borrow_branch_local'; Source = 'tests/x86/borrow_branch_local.kmy'; Expected = 'tests/x86/borrow_branch_local.expected' },
         @{ Name = 'borrow_return_caller'; Source = 'tests/x86/borrow_return_caller.kmy'; Expected = 'tests/x86/borrow_return_caller.expected' },
+        @{ Name = 'borrow_return_static'; Source = 'tests/x86/borrow_return_static.kmy'; Expected = 'tests/x86/borrow_return_static.expected' },
+        @{ Name = 'borrow_return_static_or_param'; Source = 'tests/x86/borrow_return_static_or_param.kmy'; Expected = 'tests/x86/borrow_return_static_or_param.expected' },
         @{ Name = 'frame_slot_parameters'; Source = 'tests/x86/frame_slot_parameters.kmy'; Expected = 'tests/x86/frame_slot_parameters.expected' },
         @{ Name = 'frame_slot_recursion'; Source = 'tests/x86/frame_slot_recursion.kmy'; Expected = 'tests/x86/frame_slot_recursion.expected' },
         @{ Name = 'frame_slot_control_flow'; Source = 'tests/x86/frame_slot_control_flow.kmy'; Expected = 'tests/x86/frame_slot_control_flow.expected' },
@@ -210,7 +218,9 @@ try {
         $executable = Join-Path $buildDir ($test.Name + '.exe')
 
         Write-Host "Compiling $($test.Name)..."
-        & $compiler $source -asm -o $executable *> $null
+        $compileArgs = @($source, '-asm', '-o', $executable)
+        if ($test.CheckOwnership) { $compileArgs += '--check-ownership' }
+        & $compiler @compileArgs *> $null
         if ($LASTEXITCODE -ne 0) { throw "Compilation failed: $($test.Name)" }
 
         $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
@@ -260,12 +270,28 @@ try {
     }
 
     $rejectedTests = @(
+        @{ Name = 'borrow_store_raw_pointer'; Source = 'tests/x86/borrow_store_raw_pointer.kmy'; Diagnostic = 'Ownership checking for writes through raw pointers is not implemented.'; CheckOwnership = $true },
+        @{ Name = 'borrow_store_after_read'; Source = 'tests/x86/borrow_store_after_read.kmy'; Diagnostic = 'exclusive borrow is active' },
+        @{ Name = 'borrow_store_after_write'; Source = 'tests/x86/borrow_store_after_write.kmy'; Diagnostic = 'Overwrite of local when its reference is still there' },
+        @{ Name = 'borrow_store_after_borrow'; Source = 'tests/x86/borrow_store_after_borrow.kmy'; Diagnostic = 'Conflicting borrows of the same local.' },
+        @{ Name = 'borrow_store_branch'; Source = 'tests/x86/borrow_store_branch.kmy'; Diagnostic = 'exclusive borrow is active' },
+        @{ Name = 'borrow_store_back_edge'; Source = 'tests/x86/borrow_store_back_edge.kmy'; Diagnostic = 'exclusive borrow is active' },
+        @{ Name = 'borrow_moved_local'; Source = 'tests/x86/borrow_moved_local.kmy'; Diagnostic = 'Use of moved value "a"'; CheckOwnership = $true },
+        @{ Name = 'borrow_moved_assignment'; Source = 'tests/x86/borrow_moved_assignment.kmy'; Diagnostic = 'Use of moved value "a"'; CheckOwnership = $true },
+        @{ Name = 'borrow_moved_call'; Source = 'tests/x86/borrow_moved_call.kmy'; Diagnostic = 'Use of moved value "a"'; CheckOwnership = $true },
+        @{ Name = 'borrow_moved_twice'; Source = 'tests/x86/borrow_moved_twice.kmy'; Diagnostic = 'Use of moved value "a"'; CheckOwnership = $true },
+        @{ Name = 'borrow_moved_branch'; Source = 'tests/x86/borrow_moved_branch.kmy'; Diagnostic = 'is not available on every control-flow path'; CheckOwnership = $true },
+        @{ Name = 'borrow_moved_loop'; Source = 'tests/x86/borrow_moved_loop.kmy'; Diagnostic = 'is not available on every control-flow path'; CheckOwnership = $true },
+        @{ Name = 'borrow_moved_argument_pair'; Source = 'tests/x86/borrow_moved_argument_pair.kmy'; Diagnostic = 'Use of moved value "a"'; CheckOwnership = $true },
         @{ Name = 'borrow_return_local'; Source = 'tests/x86/borrow_return_local.kmy'; Diagnostic = 'Returning reference to local is not allowed.' },
         @{ Name = 'borrow_return_alias'; Source = 'tests/x86/borrow_return_alias.kmy'; Diagnostic = 'Returning reference to local is not allowed.' },
         @{ Name = 'borrow_return_branch'; Source = 'tests/x86/borrow_return_branch.kmy'; Diagnostic = 'Returning reference to local is not allowed.' },
         @{ Name = 'borrow_return_loop'; Source = 'tests/x86/borrow_return_loop.kmy'; Diagnostic = 'Returning reference to local is not allowed.' },
+        @{ Name = 'borrow_return_static_or_local'; Source = 'tests/x86/borrow_return_static_or_local.kmy'; Diagnostic = 'Returning reference to local is not allowed.' },
+        @{ Name = 'borrow_mutable_global'; Source = 'tests/x86/borrow_mutable_global.kmy'; Diagnostic = 'Cannot borrow a mutable global' },
         @{ Name = 'borrow_overwrite_alias'; Source = 'tests/x86/borrow_overwrite_alias.kmy'; Diagnostic = 'Overwrite of local when its reference is still there' },
         @{ Name = 'borrow_overwrite_call'; Source = 'tests/x86/borrow_overwrite_call.kmy'; Diagnostic = 'Overwrite of local when its reference is still there' },
+        @{ Name = 'borrow_static_or_param_write'; Source = 'tests/x86/borrow_static_or_param_write.kmy'; Diagnostic = 'Overwrite of local when its reference is still there' },
         @{ Name = 'borrow_overwrite_branch'; Source = 'tests/x86/borrow_overwrite_branch.kmy'; Diagnostic = 'Overwrite of local when its reference is still there' },
         @{ Name = 'borrow_overwrite_join_then'; Source = 'tests/x86/borrow_overwrite_join_then.kmy'; Diagnostic = 'Overwrite of local when its reference is still there' },
         @{ Name = 'borrow_overwrite_join_else'; Source = 'tests/x86/borrow_overwrite_join_else.kmy'; Diagnostic = 'Overwrite of local when its reference is still there' },
@@ -296,7 +322,9 @@ try {
         $previousErrorAction = $ErrorActionPreference
         $ErrorActionPreference = 'Continue'
         try {
-            $result = (& $compiler $source -asm --no-run -o (Join-Path $buildDir $test.Name) 2>&1 | Out-String)
+            $compileArgs = @($source, '-asm', '--no-run', '-o', (Join-Path $buildDir $test.Name))
+            if ($test.CheckOwnership) { $compileArgs += '--check-ownership' }
+            $result = (& $compiler @compileArgs 2>&1 | Out-String)
             return @{ Code = $LASTEXITCODE; Text = $result }
         }
         finally {

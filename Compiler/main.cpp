@@ -362,7 +362,7 @@ int main(int argc, char *argv[]) {
             std::string modulePath = importQueue.front();
             importQueue.pop();
 
-            if (moduleStates.count(modulePath) > 0) {
+            if (moduleStates.contains(modulePath)) {
                 switch (moduleStates[modulePath]) {
                     // The queue only collects each physical path once.
                     case ModuleState::LOADED: continue;
@@ -477,7 +477,7 @@ int main(int argc, char *argv[]) {
                         " (from " + modulePath + ")"
                     );
                 }
-                if (module.imports.count(importDecl.alias) > 0) {
+                if (module.imports.contains(importDecl.alias)) {
                     throw KMYCompileError(
                         "Duplicate import alias \"" + importDecl.alias +
                         "\" in " + modulePath

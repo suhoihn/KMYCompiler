@@ -15,6 +15,9 @@ public:
     void inspect();
 
 private:
+    using ReferenceParams = std::unordered_map<int, std::size_t>;
+    using BlockBorrowIds = std::unordered_map<const HIRBlock*, BorrowIds>;
+
     std::vector<HIRFunction*> functions;
 
     // Possible borrow IDs carried by an HIR value. RETURN uses these to detect
@@ -38,11 +41,24 @@ private:
 
     // Borrow result IDs that point to each slot. The backward scan looks up the
     // slot being written to see which borrows of that slot could conflict.
-    std::unordered_map<int, BorrowIds> references;
+    // i.e., slot to {Borrow Ids to that slot}
+    Origins references;
+
+    BorrowIds staticOrigins; // Stores borrowIds (v_i = GET_GLOBAL_ADDR for REFERENCEs)
+
+    // Set of exclusive borrow Ids, just to know borrow Id v is exclusive or not.
+    BorrowIds exclusiveBorrowIds;
 
     // Borrow IDs that may be needed on entry to each block. The backward queue
     // passes these sets to predecessors so uses can affect earlier writes.
-    std::unordered_map<const HIRBlock*, std::unordered_set<int>> liveIn;
+    BlockBorrowIds liveIn;
+
+    void forward(const HIRFunction* func, BlockBorrowIds& mayCreatedIn);
+    void checkReturns(const HIRFunction* func, const ReferenceParams& referenceParams) const;
+    void backward(const HIRFunction* func, const ReferenceParams& referenceParams,
+                  const BlockBorrowIds& mayCreatedIn);
 
     void inspectBlock(const HIRBlock* block, BorrowIds& mayCreated);
+    void inspectBlockBackward(const HIRBlock* block, const ReferenceParams& referenceParams,
+                              const BorrowIds& createdOnEntry, BorrowIds& live) const;
 };

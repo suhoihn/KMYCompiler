@@ -11,9 +11,10 @@
 struct FunctionKey {
     std::vector<Type*> params;
     Type* ret;
+    std::optional<ReturnRefSource> retRefSrc;
 
     bool operator==(const FunctionKey& other) const {
-        return params == other.params && ret == other.ret;
+        return params == other.params && ret == other.ret && retRefSrc == other.retRefSrc;
     }
 };
 
@@ -24,6 +25,21 @@ struct FunctionHash {
             h ^= std::hash<void*>()(p) + 0x9e3779b9 + (h << 6) + (h >> 2);
         h ^= std::hash<void*>()(k.ret);
         return h;
+    }
+};
+
+struct ReferenceKey {
+    Type* referent;
+    bool exclusive;
+
+    bool operator==(const ReferenceKey& other) const {
+        return referent == other.referent && exclusive == other.exclusive;
+    }
+};
+
+struct ReferenceKeyHash {
+    size_t operator()(const ReferenceKey& key) const {
+        return std::hash<Type*>{}(key.referent) ^ std::hash<bool>{}(key.exclusive);
     }
 };
 
@@ -85,7 +101,7 @@ struct RecordKeyHash {
 namespace TypeInterner {
 //private:
     inline std::unordered_map<Type*, PointerType*> pointerCache;
-    inline std::unordered_map<Type*, ReferenceType*> referenceCache;
+    inline std::unordered_map<ReferenceKey, ReferenceType*, ReferenceKeyHash> referenceCache;
     inline std::unordered_map<Type*, SharedType*> sharedCache;
     inline std::unordered_map<ArrayKey, ArrayType*, ArrayKeyHash> arrayCache;
     inline std::unordered_map<FunctionKey, FunctionType*, FunctionHash> fnCache;
@@ -95,7 +111,7 @@ namespace TypeInterner {
     extern ArrayType* getArrayType(Type* elementType, std::optional<size_t> fixedLength = std::nullopt);
     extern PointerType* getPointerType(Type* pointee);
     extern SharedType* getSharedType(Type* innerType);
-    extern FunctionType* getFunctionType(std::vector<Type*> paramTypes, Type* returnType);
+    extern FunctionType* getFunctionType(std::vector<Type*> paramTypes, Type* returnType, std::optional<ReturnRefSource> retRefSrc=std::nullopt);
     extern StructualType* getStructualType(std::unordered_map<std::string, Type*> raw);
-    extern ReferenceType* getReferenceType(Type* referent);
+    extern ReferenceType* getReferenceType(Type* referent, bool exclusive = false);
 };

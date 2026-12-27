@@ -49,6 +49,12 @@ OwnershipKind ReferenceChecker::getOwnershipKind(const ExprPtr& expr) const {
             // release the RC environment; plain functions have a null environment.
             return OwnershipKind::Shared;
 
+        case TypeKind::REFERENCE:
+            // Readers can copy &T. Moving &mut T keeps exclusive access with one binding.
+            return static_cast<const ReferenceType*>(type)->exclusive
+                ? OwnershipKind::Unique
+                : OwnershipKind::Copy;
+
         case TypeKind::INSTANCE:
         case TypeKind::ARRAY:
         case TypeKind::STRUCTUAL:
@@ -111,7 +117,7 @@ void ReferenceChecker::visit(ScopeAccessExpr& e) {
 }
 
 void ReferenceChecker::visit(ThisExpr& e) {
-    // TODO: Check the implicit receiver binding.
+    requireAvailable(e.symbol, "this");
 }
 
 void ReferenceChecker::visit(UnaryExpr& e) {
@@ -155,12 +161,16 @@ void ReferenceChecker::visit(Assignment& e) {
 
     const bool projected = !destination->projections.empty();
     const bool compound = e.op != AssignmentOp::Assign;
+    const Type* baseType = destination->sym->type;
     for (const Projection& projection : destination->projections) {
-        if (std::holds_alternative<DereferenceProjection>(projection)) {
+        // Check the operand before dereferencing. The result type is already the pointee.
+        if (std::holds_alternative<DereferenceProjection>(projection) &&
+            baseType->kind == TypeKind::POINTER) {
             throw KMYCompileError(
                 "Ownership checking for writes through raw pointers is not implemented."
             );
         }
+        baseType = std::visit([](const auto& step) { return step.resultType; }, projection);
     }
 
     if (compound &&

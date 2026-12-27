@@ -1,0 +1,18 @@
+let first = 42;
+let second = 99;
+
+fun choose(useSecond: bool): &int {
+    var reference = &first;
+    if (useSecond) {
+        reference = &second;
+    }
+    return reference;
+}
+
+fun forward(read: (bool) -> &int, useSecond: bool): &int {
+    let alias = read(useSecond);
+    return alias;
+}
+
+print(*forward(choose, false));
+print(*forward(choose, true));
