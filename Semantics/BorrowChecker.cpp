@@ -19,6 +19,7 @@ void BorrowChecker::inspectBlock(const HIRBlock* block, BorrowIds& mayCreated) {
                 const int slot = static_cast<int>(instr.imm.value());
                 references[slot].insert(borrowId);
                 mayCreated.insert(borrowId);
+                places[borrowId] = &instr.place.value();
                 if (static_cast<ReferenceType*>(instr.dst->type)->exclusive) {
                     exclusiveBorrowIds.insert(borrowId);
                 }
@@ -127,6 +128,7 @@ void BorrowChecker::inspect() {
         references.clear();
         liveIn.clear();
         exclusiveBorrowIds.clear();
+        places.clear();
 
         // PARAM result IDs travel through the same loads and stores as BORROW IDs.
         // Keep their parameter indices here so RETURN can distinguish the two.
@@ -392,6 +394,9 @@ void BorrowChecker::inspectBlockBackward(const HIRBlock* block, const ReferenceP
 
                     // If the borrow isn't created earlier OR the borrow isn't used anywhere after, skip.
                     if (!mayCreated.contains(other) || !live.contains(other)) continue;
+
+                    // Distinct places can be borrowed independently.
+                    if (!placesOverlap(places.at(borrowId), places.at(other))) continue;
 
                     if (exclusive || exclusiveBorrowIds.contains(other))
                         throw KMYCompileError("Conflicting borrows of the same local.");

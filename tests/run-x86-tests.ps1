@@ -65,7 +65,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Failed to build the compiler.' }
 
     $hirTest = Join-Path $buildDir 'borrow-checker-hir.exe'
-    & g++ @compilerFlags (Join-Path $repoRoot 'tests/borrow_checker_hir.cpp') $borrowObject -o $hirTest
+    & g++ @compilerFlags (Join-Path $repoRoot 'tests/borrow_checker_hir.cpp') (Join-Path $repoRoot 'Semantics/Place.cpp') $borrowObject -o $hirTest
     if ($LASTEXITCODE -ne 0) { throw 'Failed to build the borrow checker HIR test.' }
     $hirStartInfo = [System.Diagnostics.ProcessStartInfo]::new($hirTest)
     $hirStartInfo.UseShellExecute = $false
@@ -91,7 +91,7 @@ try {
         $probe.Dispose()
         [void][KmyTestErrorMode]::SetErrorMode($previousErrorMode)
     }
-    Write-Host 'PASS borrow checker HIR return operand guard'
+    Write-Host 'PASS borrow checker HIR return operand guard and field conflicts'
 
     $helpText = & $compiler --help | Out-String
     if (-not $helpText.Contains('2026 (c) KMY')) {
@@ -162,6 +162,8 @@ try {
     Write-Host 'PASS VM program output and retained debug details'
 
     $tests = @(
+        @{ Name = 'borrow_class'; Source = 'tests/x86/borrow_class.kmy'; Expected = 'tests/x86/borrow_class.expected' },
+        @{ Name = 'borrow_store_raw_pointer'; Source = 'tests/x86/borrow_store_raw_pointer.kmy'; Expected = 'tests/x86/borrow_store_raw_pointer.expected'; CheckOwnership = $true },
         @{ Name = 'borrow_store_last_use'; Source = 'tests/x86/borrow_store_last_use.kmy'; Expected = 'tests/x86/borrow_store_last_use.expected'; CheckOwnership = $true },
         @{ Name = 'borrow_copy_readonly'; Source = 'tests/x86/borrow_copy_readonly.kmy'; Expected = 'tests/x86/borrow_copy_readonly.expected'; CheckOwnership = $true },
         @{ Name = 'borrow_move_exclusive'; Source = 'tests/x86/borrow_move_exclusive.kmy'; Expected = 'tests/x86/borrow_move_exclusive.expected'; CheckOwnership = $true },
@@ -270,7 +272,8 @@ try {
     }
 
     $rejectedTests = @(
-        @{ Name = 'borrow_store_raw_pointer'; Source = 'tests/x86/borrow_store_raw_pointer.kmy'; Diagnostic = 'Ownership checking for writes through raw pointers is not implemented.'; CheckOwnership = $true },
+        @{ Name = 'borrow_class_conflict'; Source = 'tests/x86/borrow_class_conflict.kmy'; Diagnostic = 'Conflicting borrows of the same local.' },
+        @{ Name = 'borrow_class_replace'; Source = 'tests/x86/borrow_class_replace.kmy'; Diagnostic = 'Overwrite of local when its reference is still there' },
         @{ Name = 'borrow_store_after_read'; Source = 'tests/x86/borrow_store_after_read.kmy'; Diagnostic = 'exclusive borrow is active' },
         @{ Name = 'borrow_store_after_write'; Source = 'tests/x86/borrow_store_after_write.kmy'; Diagnostic = 'Overwrite of local when its reference is still there' },
         @{ Name = 'borrow_store_after_borrow'; Source = 'tests/x86/borrow_store_after_borrow.kmy'; Diagnostic = 'Conflicting borrows of the same local.' },

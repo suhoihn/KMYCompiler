@@ -44,6 +44,8 @@ private:
     // i.e., slot to {Borrow Ids to that slot}
     Origins references;
 
+    std::unordered_map<int, const Place*> places; // BorrowId <-> its Place object.
+
     BorrowIds staticOrigins; // Stores borrowIds (v_i = GET_GLOBAL_ADDR for REFERENCEs)
 
     // Set of exclusive borrow Ids, just to know borrow Id v is exclusive or not.

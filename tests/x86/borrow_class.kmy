@@ -1,0 +1,25 @@
+class Point {
+    var x: int = 3;
+    var y: int = 7;
+    init() {}
+};
+
+fun exercise() {
+    var p = new Point();
+    var q = new Point();
+    let first = &p;
+    let second = &p;
+    print((*first).x + (*second).y);
+
+    // Both readers are finished. Two different objects can have live writers.
+    let a = &mut p;
+    let b = &mut q;
+    (*a).x = 21;
+    (*b).y = 42;
+    print((*a).x);
+    print((*b).y);
+    print(p.y);
+    print(q.x);
+}
+
+exercise();

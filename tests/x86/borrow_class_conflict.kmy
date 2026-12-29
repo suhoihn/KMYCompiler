@@ -1,0 +1,13 @@
+class Point {
+    var x: int = 3;
+    var y: int = 7;
+    init() {}
+};
+
+fun conflict() {
+    var p = new Point();
+    let writer = &mut p;
+    let reader = &p;
+    print((*reader).y);
+    (*writer).x = 42;
+}

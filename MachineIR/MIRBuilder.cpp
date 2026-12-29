@@ -242,7 +242,23 @@ std::vector<MIRInstr> MIRBuilder::lowerHIRInstr(const IRInstr& instr) {
             };
 
 
-        case IROp::BORROW:
+        case IROp::BORROW: {
+            const auto& place = instr.place.value();
+            if (place.projections.empty()) return { make(MIROp::LEA) };
+
+            const auto* field = std::get_if<FieldProjection>(&place.projections.front());
+            if (place.projections.size() != 1 || !field || field->fieldIndex < 0 || !place.sym)
+                throw KMYCompileError("Borrow lowering supports only locals and direct fields.");
+
+            // &p.y: load p from the root slot, then address y inside the object.
+            IRValue base = makeValue(place.sym->type);
+            return {
+                MIRInstr{ .op = MIROp::LOAD_LOCAL, .dst = base, .imm = instr.imm },
+                MIRInstr{ .op = MIROp::LEA, .dst = instr.dst, .args = {base},
+                          .imm = static_cast<int64_t>(field->fieldIndex) * 8 }
+            };
+        }
+
         case IROp::GET_ADDR:
             return { make(MIROp::LEA) };
 

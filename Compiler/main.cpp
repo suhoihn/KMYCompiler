@@ -149,7 +149,7 @@ static void printUsage(std::ostream& out) {
         << "  --no-run               Generate output but do not link/run it.\n"
         << "  --frontend-json        Emit frontend tokens/trace JSON and stop.\n"
         << "  -d, --debug            Print intermediate compiler information.\n"
-        << "  --check-ownership      Enable experimental ownership checking (off by default).\n"
+        << "  --check-ownership      Accepted for compatibility. Ownership checking is always on.\n"
         << "  -t, --strict-types     Enable the legacy strict-type switch.\n\n"
         << "Examples:\n"
         << "  kmyc tests/x86/vm_smoke.kmy\n"
@@ -227,7 +227,7 @@ int main(int argc, char *argv[]) {
     // Switches
     bool debugOutput = false;
     bool strictTypes = false;
-    bool checkOwnership = false;
+    bool sawOwnershipFlag = false;
     bool isBuildingASM = false;
     bool targetLinux = false;
     bool frontendJson = false;
@@ -274,10 +274,10 @@ int main(int argc, char *argv[]) {
         }
 
         if (strcmp(str, "--check-ownership") == 0) {
-            if (checkOwnership) {
+            if (sawOwnershipFlag) {
                 printLog(LogLevel::WARN, "Duplicate switch (--check-ownership) detected.");
             }
-            checkOwnership = true;
+            sawOwnershipFlag = true;
             continue;
         }
 
@@ -531,15 +531,12 @@ int main(int argc, char *argv[]) {
             }
         });
 
-        // Opt-in while ownership rules are incomplete; check resolved source AST.
-        if (checkOwnership) {
-            runPass("ReferenceChecker", debugOutput, [&] {
-                for (auto& [modulePath, module] : modules) {
-                    ReferenceChecker checker(module);
-                    checker.check();
-                }
-            });
-        }
+        runPass("ReferenceChecker", debugOutput, [&] {
+            for (auto& [modulePath, module] : modules) {
+                ReferenceChecker checker(module);
+                checker.check();
+            }
+        });
 
         //3-3.5(?). Method lowering
         runPass("MethodLower", debugOutput, [&] {

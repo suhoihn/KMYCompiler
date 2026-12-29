@@ -1,0 +1,11 @@
+class Point {
+    var x: int = 3;
+    init() {}
+};
+
+fun replace() {
+    var p = new Point();
+    let reader = &p;
+    p = new Point();
+    print((*reader).x);
+}

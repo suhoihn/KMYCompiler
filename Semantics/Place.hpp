@@ -43,3 +43,5 @@ struct Place {
 
 // Describe the storage denoted by an expression after name and type resolution.
 std::optional<Place> resolvePlace(const ExprPtr& expr);
+
+bool placesOverlap(const Place* a, const Place* b);

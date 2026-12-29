@@ -2,6 +2,14 @@
 
 #include "../Core/Ast.hpp"
 
+namespace {
+    // Combine lambdas into one visitor for std::visit on two projections.
+    template<typename... Cases>
+    struct Overloaded : Cases... {
+        using Cases::operator()...;
+    };
+}
+
 std::optional<Place> resolvePlace(const ExprPtr& expr) {
     switch (expr->kind) {
         case ExprKind::Variable: {
@@ -70,6 +78,14 @@ std::optional<Place> resolvePlace(const ExprPtr& expr) {
             auto unaryExpr = std::static_pointer_cast<UnaryExpr>(expr);
             if (unaryExpr->op != UnaryOp::Dereference)
                 return std::nullopt;
+            
+            // Check for *(&raw x) form which is just x
+            if (unaryExpr->operand->kind == ExprKind::UnaryExpr) {
+                const auto& inner = std::static_pointer_cast<UnaryExpr>(unaryExpr->operand);
+                if (inner->op == UnaryOp::AddressOf)
+                    return resolvePlace(inner->operand);
+            }
+
             // e.g. *(arr[2].x)
             // e.g. Place {.sym = arr, .proj = {IndexProj(...), FieldProj(...)}}
             auto opPlace = resolvePlace(unaryExpr->operand);
@@ -89,4 +105,51 @@ std::optional<Place> resolvePlace(const ExprPtr& expr) {
         default:
             return std::nullopt;
     }
+}
+
+bool placesOverlap(const Place* a, const Place* b) {
+    /*
+     * Checks if Place a overlaps Place b.
+     * 
+     * Example
+     * pos.x and pos            : true
+     * pos.x and pos.y          : false
+     * pos.x.hello and cnt      : false
+     * 
+     * arr and arr[0]           : true
+     * arr[0] and arr[1]        : false (definitely not overlapping)
+     * arr[i] and arr[j]        : true (might overlap)
+     * arr[f()] and arr[f()]    : true (might overlap)
+     */
+    if (!a || !b || !a->sym || !b->sym) return true;
+
+    // If symbol is different, they overlap when any one has projection.
+    if (a->sym != b->sym) return !a->projections.empty() || !b->projections.empty();
+
+    // Walk through the projection list.
+    bool matched = true;
+    int i = 0;
+    while (i < a->projections.size() && i < b->projections.size()) {
+        std::visit(Overloaded{
+            [&](const FieldProjection& x, const FieldProjection& y) { 
+                // Since we are only dealing with subset where fields are ints,
+                // If they have the different field index, 
+                if (x.fieldIndex == y.fieldIndex) return;
+                matched = false;
+            },
+            [&](const IndexProjection& x, const IndexProjection& y) { 
+                // The only way we are sure about indexes are when they are constant.
+                if (x.indexExpression->kind == ExprKind::Literal && y.indexExpression->kind == ExprKind::Literal) {
+                    if (std::static_pointer_cast<Literal>(x.indexExpression)->value == 
+                        std::static_pointer_cast<Literal>(y.indexExpression)->value) return;
+                    matched = false;
+                } 
+            },
+            [&](const auto&, const auto&) { /* fallback */ }
+        }, a->projections[i], b->projections[i]);
+        if (!matched) return false;
+        ++i;
+    }
+    return true;
+
 }
